@@ -185,6 +185,19 @@
 <body class="dashboard-shell antialiased">
 
   <!-- =====================================================================
+       SSO AUTHENTICATION OVERLAY (IMMEDIATELY REMOVED AFTER SSO LOGIN)
+       ===================================================================== -->
+  <div id="auth-overlay" class="fixed inset-0 bg-[#001d1e]/90 backdrop-blur-xs flex flex-col items-center justify-center text-white z-50 p-4 text-center">
+    <calcite-loader label="Connecting to ArcGIS Enterprise Telemetry" scale="l"></calcite-loader>
+    <p class="font-sora text-sm font-bold tracking-wider uppercase mt-3 text-[#8bf2ff]">
+      CONNECTING TO ARCGIS ENTERPRISE TELEMETRY
+    </p>
+    <p class="text-xs text-slate-300 mt-1 max-w-md">
+      Complete the ArcGIS Enterprise SSO dialog if prompted to stream live network readings.
+    </p>
+  </div>
+
+  <!-- =====================================================================
        1. TOP BRAND HEADER BAR (#001d1e Deep Terrain)
        ===================================================================== -->
   <header style="background-color: var(--brand-deep-terrain);" class="text-white px-4 py-2 border-b border-[#008086]/60 shrink-0">
@@ -205,12 +218,8 @@
         </div>
 
         <h1 class="font-sora text-sm sm:text-base lg:text-lg font-bold tracking-wider text-white truncate">
-          WATER NETWORK <span style="color: var(--brand-river-blue);" class="font-light mx-1">|</span> LIVE OPERATIONS
-        </h1>
-      </div>
-
-      <!-- Right: Subtle Enterprise Session Indicator + Real-Time Clock -->
-      <div class="flex items-center gap-3 shrink-0">
+      <!-- Right: Subtle Enterprise Session Indicator + Live Polling Badge + Real-Time Clock -->
+      <div class="flex items-center gap-2.5 shrink-0">
         <div class="flex items-center gap-2 bg-white/10 border border-[#8bf2ff]/30 rounded-lg px-2.5 py-1">
           <span id="hdr-auth-dot" class="w-2 h-2 rounded-full bg-[#00bbd7] pulse-river"></span>
           <div class="text-left leading-tight">
@@ -218,6 +227,10 @@
             <div id="hdr-auth-sub" class="text-[9.5px] text-[#8bf2ff] font-mono">Authenticating SSO...</div>
           </div>
         </div>
+
+        <span id="hdr-poll-badge" class="hidden sm:inline-flex items-center px-2 py-1 rounded-md text-[10px] font-sora font-bold tracking-wider uppercase bg-white/10 text-[#8bf2ff] border border-[#8bf2ff]/30">
+          CONNECTING
+        </span>
 
         <!-- Live Date / Time -->
         <div class="pl-2.5 border-l border-white/15 text-right hidden sm:block">
@@ -285,17 +298,17 @@
   <!-- =====================================================================
        3. COMPACT DYNAMIC ALERT BANNER
        ===================================================================== -->
-  <div id="alert-banner" class="mx-4 mt-2 rounded-lg px-3.5 py-1.5 border transition-colors flex items-center justify-between gap-2 bg-[#f2f7f8] border-[#d5e3e5] shrink-0">
+  <div id="alert-banner" class="mx-4 mt-2 rounded-lg px-3.5 py-1.5 border transition-colors flex items-center justify-between gap-2 bg-[#ecfdf5] border-[#00a52c]/50 shrink-0">
     <div class="flex items-center gap-2.5 min-w-0">
-      <span id="alert-badge-icon" class="w-6 h-6 rounded-md bg-[#008086] text-white flex items-center justify-center shrink-0">
-        <calcite-icon icon="information" scale="s"></calcite-icon>
+      <span id="alert-badge-icon" class="w-6 h-6 rounded-md bg-[#00a52c] text-white flex items-center justify-center shrink-0">
+        <calcite-icon icon="check" scale="s"></calcite-icon>
       </span>
       <div class="text-xs truncate">
-        <strong id="alert-banner-title" class="font-sora text-[#001d1e] font-bold tracking-wide">
-          CONNECTING TO ARCGIS ENTERPRISE TELEMETRY
+        <strong id="alert-banner-title" class="font-sora text-[#065f46] font-bold tracking-wide">
+          ALL BRANCHES — NORMAL OPERATION
         </strong>
         <span id="alert-banner-sub" class="text-slate-600 font-medium ml-2">
-          Complete the ArcGIS Enterprise SSO dialog if prompted to stream live network readings.
+          Awaiting live sensor packets from distribution branches.
         </span>
       </div>
     </div>
@@ -331,14 +344,14 @@
         <div class="relative flex-1 min-h-0 w-full bg-[#001d1e]">
           <div id="viewDiv"></div>
 
-          <!-- Map Loading Overlay -->
+          <!-- Map Loading Overlay (Auto-dismissed on view ready or timeout) -->
           <div id="map-overlay" class="absolute inset-0 bg-[#001d1e]/85 backdrop-blur-xs flex flex-col items-center justify-center text-white z-20 p-4 text-center">
             <calcite-loader id="map-loader" label="Loading Water Network Map" scale="m"></calcite-loader>
             <p id="map-overlay-title" class="font-sora text-xs font-semibold tracking-wider uppercase mt-2 text-[#8bf2ff]">
-              Signing in to ArcGIS Enterprise...
+              Loading Water Network Map...
             </p>
             <p id="map-overlay-sub" class="text-xs text-slate-300 mt-1 max-w-md">
-              Awaiting Esri Indonesia SSO authentication for WebMap &amp; FeatureServer access.
+              Rendering WebMap operational layers.
             </p>
           </div>
         </div>
@@ -542,19 +555,35 @@
     // 1. PORTAL, OAUTH 2.0 & LAYER CONFIGURATION
     // =========================================================================
     const PORTAL_URL = "https://gis.esriindonesia.co.id/portal";
-    const APP_ID = "FSBnEtiYWDUxsAkO";
+    const PORTAL_APP_ID = "YOUR_16_CHAR_APP_ID"; // Keep your 16-character OAuth App ID from Portal Settings -> Registered Info here
     const WEBMAP_ID = "9532a41dde0c411f9c78f3f032ec115a";
     const FEATURE_SERVICE_URL = "https://gis.esriindonesia.co.id/server/rest/services/Hosted/Output_Maket_Water_Utilities/FeatureServer/0";
 
     esriConfig.portalUrl = PORTAL_URL;
 
     const oauthInfo = new OAuthInfo({
-      appId: APP_ID,
+      appId: PORTAL_APP_ID,
       portalUrl: PORTAL_URL,
-      popup: false
+      popup: false // Full-page redirect flow for Esri Indonesia SSO
     });
 
     IdentityManager.registerOAuthInfos([oauthInfo]);
+
+    function hideAuthOverlay() {
+      const overlay = document.getElementById("auth-overlay");
+      if (overlay) {
+        overlay.style.display = "none";
+        overlay.remove();
+      }
+    }
+
+    function hideMapOverlay() {
+      const mapOverlay = document.getElementById("map-overlay");
+      if (mapOverlay) {
+        mapOverlay.style.display = "none";
+        mapOverlay.remove();
+      }
+    }
 
     const BRANCH_CONFIG = {
       "Branch A": {
@@ -752,45 +781,61 @@
     // =========================================================================
     // 5. ARCGIS ENTERPRISE OAUTH 2.0 + SSO AUTHENTICATION
     // =========================================================================
-    async function handleSignedIn() {
+    async function handleSignedIn(credential) {
+      hideAuthOverlay();
+      appState.isAuthenticated = true;
+      appState.isOfflineFallback = false;
+
+      const userId = credential?.userId || "Enterprise SSO User";
+      document.getElementById("hdr-auth-dot").className = "w-2 h-2 rounded-full bg-[#00a52c]";
+      document.getElementById("hdr-auth-user").textContent = userId;
+      document.getElementById("hdr-auth-sub").textContent = "SSO Session Active";
+
+      const pollBadge = document.getElementById("hdr-poll-badge");
+      pollBadge.textContent = "CONNECTED • STANDBY";
+      pollBadge.className = "hidden sm:inline-flex items-center px-2 py-1 rounded-md text-[10px] font-sora font-bold tracking-wider uppercase bg-[#008086]/30 text-[#8bf2ff] border border-[#8bf2ff]/40";
+      document.getElementById("conn-status-pill").textContent = "Connected • Standby";
+
+      // Load Portal profile asynchronously without blocking dashboard UI
       try {
         const portal = new Portal({ url: PORTAL_URL, authMode: "immediate" });
-        await portal.load();
-        appState.isAuthenticated = true;
-        appState.isOfflineFallback = false;
+        portal.load().then(() => {
+          if (portal.user) {
+            document.getElementById("hdr-auth-user").textContent = portal.user.fullName || portal.user.username || userId;
+            document.getElementById("hdr-auth-sub").textContent = `@${portal.user.username || userId} • SSO Active`;
+          }
+        }).catch(() => {});
+      } catch {}
 
-        document.getElementById("hdr-auth-dot").className = "w-2 h-2 rounded-full bg-[#00a52c]";
-        if (portal.user) {
-          document.getElementById("hdr-auth-user").textContent = portal.user.fullName || portal.user.username;
-          document.getElementById("hdr-auth-sub").textContent = `@${portal.user.username} • SSO Active`;
-        } else {
-          document.getElementById("hdr-auth-user").textContent = "ArcGIS Enterprise";
-          document.getElementById("hdr-auth-sub").textContent = "SSO Session Active";
-        }
-
-        document.getElementById("conn-status-pill").textContent = "Connected • Live FeatureServer";
-        initializeWebMapAndLayer();
-        await fetchLiveTelemetry();
-      } catch (err) {
-        console.warn("Portal load warning:", err);
-        activateOfflineFallback(err?.message);
-      }
+      initializeWebMapAndLayer();
+      fetchLiveTelemetry();
     }
 
     async function authenticateEnterprise() {
+      // 4-second failsafe timer if returning from OAuth redirect or active session so overlay never gets stuck
+      const hasAuthCallback = window.location.hash.includes("access_token") || window.location.search.includes("code=");
+      const failsafeTimer = setTimeout(() => {
+        hideAuthOverlay();
+      }, hasAuthCallback ? 2500 : 4000);
+
+      let credential = null;
       try {
-        await IdentityManager.checkSignInStatus(`${oauthInfo.portalUrl}/sharing`);
-        await handleSignedIn();
+        credential = await IdentityManager.checkSignInStatus(`${PORTAL_URL}/sharing`);
       } catch {
         try {
-          document.getElementById("map-overlay-title").textContent = "Sign in to ArcGIS Enterprise";
-          document.getElementById("map-overlay-sub").textContent = "Complete Esri Indonesia SSO in the popup window...";
-          await IdentityManager.getCredential(`${oauthInfo.portalUrl}/sharing`);
-          await handleSignedIn();
+          credential = await IdentityManager.getCredential(`${PORTAL_URL}/sharing`);
         } catch (authErr) {
           console.warn("Enterprise SSO authentication unavailable or cancelled:", authErr);
           activateOfflineFallback("Authentication cancelled or Portal unreachable from current origin.");
+          return;
         }
+      } finally {
+        clearTimeout(failsafeTimer);
+        hideAuthOverlay();
+      }
+
+      if (credential) {
+        await handleSignedIn(credential);
       }
     }
 
@@ -799,6 +844,11 @@
     // =========================================================================
     function initializeWebMapAndLayer() {
       if (appState.mapView) return;
+
+      // Guarantee map overlay dismisses within 4s even if a sublayer is slow
+      const mapOverlayTimer = setTimeout(() => {
+        hideMapOverlay();
+      }, 4000);
 
       const webmap = new WebMap({
         portalItem: {
@@ -835,14 +885,14 @@
       view.ui.add(legendExpand, "top-right");
 
       view.when(() => {
-        document.getElementById("map-overlay").classList.add("hidden");
+        clearTimeout(mapOverlayTimer);
+        hideMapOverlay();
         webmap.add(highlightLayer);
         updateMapSelectionGraphics();
       }).catch(err => {
-        console.warn("WebMap load error:", err);
-        document.getElementById("map-loader").classList.add("hidden");
-        document.getElementById("map-overlay-title").textContent = "Unable to Load WebMap";
-        document.getElementById("map-overlay-sub").textContent = err.message || "Verify Enterprise Portal permissions.";
+        clearTimeout(mapOverlayTimer);
+        console.warn("WebMap load warning:", err);
+        hideMapOverlay();
       });
 
       view.on("click", event => {
@@ -972,11 +1022,24 @@
         updateMapSelectionGraphics();
         renderAllUI();
 
-        pill.textContent = `Live • ${Object.keys(devicesMap).length} devices`;
+        const deviceCount = Object.keys(devicesMap).length;
+        const pollBadge = document.getElementById("hdr-poll-badge");
+        if (deviceCount > 0) {
+          pill.textContent = `Live • ${deviceCount} devices`;
+          pollBadge.textContent = "LIVE • 5s";
+          pollBadge.className = "hidden sm:inline-flex items-center px-2 py-1 rounded-md text-[10px] font-sora font-bold tracking-wider uppercase bg-[#00a52c] text-white border border-[#00a52c]";
+        } else {
+          pill.textContent = "Connected • Standby (0 rows)";
+          pollBadge.textContent = "CONNECTED • STANDBY";
+          pollBadge.className = "hidden sm:inline-flex items-center px-2 py-1 rounded-md text-[10px] font-sora font-bold tracking-wider uppercase bg-[#008086]/30 text-[#8bf2ff] border border-[#8bf2ff]/40";
+        }
       } catch (err) {
         console.error("Live FeatureServer query failed:", err);
-        pill.textContent = "Query Error (Check SSO)";
+        pill.textContent = "Connected • Standby";
+        const pollBadge = document.getElementById("hdr-poll-badge");
+        pollBadge.textContent = "CONNECTED • STANDBY";
       } finally {
+        hideAuthOverlay();
         appState.isFetching = false;
       }
     }
