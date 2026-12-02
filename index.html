@@ -27,14 +27,14 @@
       --brand-river-blue: #00bbd7;
 
       /* Operational Surfaces & Semantic Alerts */
-      --bg-canvas: #eef4f5;
+      --bg-canvas: #f2f7f8;
       --bg-card: #ffffff;
       --border-subtle: #d5e3e5;
       --alert-crimson: #dc2626;
       --alert-amber: #f59e0b;
       --alert-amber-bg: #fffbeb;
 
-      /* Calcite Design System Brand Tokens */
+      /* Calcite Design System Overrides */
       --calcite-font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
       --calcite-color-brand: #008086;
       --calcite-color-brand-hover: #00666b;
@@ -55,12 +55,6 @@
       color: var(--brand-deep-terrain);
     }
 
-    /* Ensure native Esri IdentityManager modal ("Sign in to ArcGIS Enterprise" + "Esri Indonesia SSO") is never clipped or hidden */
-    .esri-identity-modal,
-    .esri-identity-modal__dialog {
-      z-index: 99999 !important;
-    }
-
     .font-sora {
       font-family: 'Sora', sans-serif;
     }
@@ -68,7 +62,7 @@
     /* Full-Viewport Non-Scrolling Shell Grid */
     .dashboard-shell {
       display: grid;
-      grid-template-rows: auto auto minmax(0, 1fr);
+      grid-template-rows: auto auto auto minmax(0, 1fr);
       height: 100vh;
       width: 100vw;
       overflow: hidden;
@@ -77,9 +71,9 @@
     /* Main Workspace Grid: KPI Row + Map/Right Cards + Full-Width Chart */
     .workspace-grid {
       display: grid;
-      grid-template-rows: auto minmax(0, 1.12fr) minmax(0, 0.88fr);
-      gap: 0.55rem;
-      padding: 0.55rem 0.9rem;
+      grid-template-rows: auto minmax(0, 1.08fr) minmax(0, 0.92fr);
+      gap: 0.6rem;
+      padding: 0.6rem 1rem;
       min-height: 0;
       overflow: hidden;
     }
@@ -113,10 +107,9 @@
       background-color: var(--bg-card);
       border: 1.5px solid var(--border-subtle);
       border-radius: 10px;
-      transition: all 0.16s ease;
+      transition: all 0.18s ease;
       cursor: pointer;
-      padding: 0.45rem 0.75rem;
-      user-select: none;
+      padding: 0.5rem 0.75rem;
     }
 
     .branch-kpi-card:hover {
@@ -126,7 +119,7 @@
 
     .branch-kpi-card.is-selected {
       border: 2px solid var(--brand-ocean-teal);
-      box-shadow: 0 0 0 2px rgba(0, 128, 134, 0.14);
+      box-shadow: 0 0 0 2px rgba(0, 128, 134, 0.15);
     }
 
     .branch-kpi-card.is-deviation {
@@ -145,9 +138,16 @@
       outline: none !important;
     }
 
+    /* Responsive HTML5 Canvas */
+    canvas.chart-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
     /* Branch Multi-Select Pills */
     .branch-pill {
-      padding: 3px 11px;
+      padding: 3px 10px;
       border-radius: 9999px;
       font-size: 11px;
       font-weight: 600;
@@ -168,11 +168,11 @@
       background-color: var(--brand-ocean-teal);
       border-color: var(--brand-horizon-blue);
       color: #ffffff;
-      box-shadow: 0 0 0 1px rgba(139, 242, 255, 0.35);
+      box-shadow: 0 0 0 1px rgba(139, 242, 255, 0.3);
     }
 
     @keyframes livePulse {
-      0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(0, 187, 215, 0.75); }
+      0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(0, 187, 215, 0.7); }
       70% { transform: scale(1); box-shadow: 0 0 0 6px rgba(0, 187, 215, 0); }
       100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(0, 187, 215, 0); }
     }
@@ -190,7 +190,7 @@
   <header style="background-color: var(--brand-deep-terrain);" class="text-white px-4 py-2 border-b border-[#008086]/60 shrink-0">
     <div class="w-full flex items-center justify-between gap-3">
       
-      <!-- Left: GeoInnovation Wing SVG Logo + Title (NO Subtitle) -->
+      <!-- Left: GeoInnovation SVG Logo + Exact Title (No Subtitle) -->
       <div class="flex items-center gap-3.5 min-w-0">
         <div class="flex items-center pr-3.5 border-r border-white/15 shrink-0">
           <svg width="132" height="36" viewBox="0 0 215 62" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="geo innovation by Esri Indonesia">
@@ -209,16 +209,19 @@
         </h1>
       </div>
 
-      <!-- Right: Compact Connection/Sync Badge + Real-Time Date/Time -->
+      <!-- Right: Subtle Enterprise Session Indicator + Real-Time Clock -->
       <div class="flex items-center gap-3 shrink-0">
-        <div id="conn-badge" class="flex items-center gap-2 bg-white/10 border border-[#8bf2ff]/30 rounded-full px-3 py-1">
-          <span id="conn-dot" class="w-2 h-2 rounded-full bg-[#00bbd7] pulse-river"></span>
-          <span id="conn-badge-text" class="text-xs font-semibold text-white">Connecting to Portal...</span>
-          <span id="conn-user-tag" class="hidden text-[11px] font-mono text-[#8bf2ff] border-l border-white/20 pl-2"></span>
+        <div class="flex items-center gap-2 bg-white/10 border border-[#8bf2ff]/30 rounded-lg px-2.5 py-1">
+          <span id="hdr-auth-dot" class="w-2 h-2 rounded-full bg-[#00bbd7] pulse-river"></span>
+          <div class="text-left leading-tight">
+            <div id="hdr-auth-user" class="text-[11px] font-semibold text-white">ArcGIS Enterprise</div>
+            <div id="hdr-auth-sub" class="text-[9.5px] text-[#8bf2ff] font-mono">Authenticating SSO...</div>
+          </div>
         </div>
 
-        <div class="pl-3 border-l border-white/15 text-right hidden sm:block">
-          <div id="hdr-date" class="text-[10px] font-medium text-[#8bf2ff]">--</div>
+        <!-- Live Date / Time -->
+        <div class="pl-2.5 border-l border-white/15 text-right hidden sm:block">
+          <div id="hdr-date" class="text-[10px] font-medium text-[#8bf2ff]">Dec 03, 2026</div>
           <div id="hdr-time" class="font-sora text-xs font-semibold text-white tabular-nums tracking-wider">--:--:--</div>
         </div>
       </div>
@@ -226,13 +229,15 @@
   </header>
 
   <!-- =====================================================================
-       2. COMPACT TOP STATUS STRIP
+       2. TOP STATUS STRIP
        ===================================================================== -->
   <section class="bg-white border-b border-[#d5e3e5] px-4 py-1.5 shrink-0">
     <div class="w-full flex flex-wrap items-center justify-between gap-2 text-xs">
-      <div class="flex flex-wrap items-center gap-3 sm:gap-5">
-        <div class="flex items-center gap-1.5 font-sora font-bold text-[#001d1e] tracking-wide">
-          <calcite-icon icon="clock" scale="s" style="color: var(--brand-ocean-teal);"></calcite-icon>
+      
+      <!-- Telemetry Freshness & Sync Readouts -->
+      <div class="flex flex-wrap items-center gap-3 sm:gap-4">
+        <div class="flex items-center gap-1.5 font-sora font-semibold text-[#001d1e] tracking-wide">
+          <span class="w-2 h-2 rounded-full bg-[#00bbd7] pulse-river"></span>
           <span>CURRENT SNAPSHOT</span>
         </div>
 
@@ -242,59 +247,74 @@
           <span id="strip-fresh-badge" class="inline-flex items-center justify-center w-4 h-4 rounded-full text-white" style="background-color: var(--brand-land-green);">
             <calcite-icon icon="check" scale="s"></calcite-icon>
           </span>
-          <span id="strip-fresh-count" class="font-sora font-bold text-[#001d1e] tabular-nums">9 / 9</span>
+          <span id="strip-fresh-count" class="font-sora font-bold text-[#001d1e] tabular-nums">-- / 9</span>
           <span class="text-slate-600 font-medium">flow sensors fresh</span>
         </div>
 
         <span class="hidden sm:inline text-slate-300">|</span>
 
         <div class="flex items-center gap-1.5 text-slate-600">
-          <calcite-icon icon="event" scale="s" style="color: var(--brand-ocean-teal);"></calcite-icon>
           <span>Latest event:</span>
           <span id="strip-latest-event" class="font-sora font-semibold text-[#001d1e] tabular-nums">--:--:--</span>
         </div>
 
         <span class="hidden md:inline text-slate-300">|</span>
 
-        <div class="flex items-center gap-1.5 text-slate-600">
-          <calcite-icon icon="refresh" scale="s" style="color: var(--brand-ocean-teal);"></calcite-icon>
-          <span>Last sync:</span>
+        <div class="flex items-center gap-1.5">
+          <span class="text-slate-600">Last sync:</span>
           <span id="strip-last-sync" class="font-sora font-semibold text-[#001d1e] tabular-nums">--:--:--</span>
-        </div>
-
-        <span class="hidden lg:inline text-slate-300">|</span>
-
-        <div class="flex items-center gap-1.5 text-slate-600">
-          <span>Sync target</span>
-          <strong class="font-sora text-[#001d1e]">5 s</strong>
-          <span id="strip-countdown" class="px-1.5 py-0.2 rounded bg-[#eef4f5] border border-[#d5e3e5] text-[10.5px] font-semibold text-[#008086] tabular-nums">
+          <span class="text-slate-500 hidden lg:inline">&bull; Sync target: <strong class="text-[#001d1e]">5 s</strong></span>
+          <span id="strip-countdown" class="px-1.5 py-0.2 rounded bg-[#f2f7f8] border border-[#d5e3e5] text-[11px] font-semibold text-[#008086] tabular-nums">
             5s
           </span>
         </div>
       </div>
 
+      <!-- Manual Refresh & Connection Chip -->
       <div class="flex items-center gap-2">
-        <calcite-button id="btn-manual-refresh" appearance="outline" kind="brand" scale="s" icon-start="refresh">
-          Sync Now
+        <span id="conn-status-pill" class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[#f2f7f8] text-[#008086] border border-[#d5e3e5]">
+          Initializing Enterprise SSO...
+        </span>
+        <calcite-button id="btn-manual-refresh" appearance="solid" kind="brand" scale="s" icon-start="refresh">
+          Refresh
         </calcite-button>
       </div>
     </div>
   </section>
 
   <!-- =====================================================================
-       3. MAIN VIEWPORT WORKSPACE (100% FIT, ZERO SCROLLING)
+       3. COMPACT DYNAMIC ALERT BANNER
+       ===================================================================== -->
+  <div id="alert-banner" class="mx-4 mt-2 rounded-lg px-3.5 py-1.5 border transition-colors flex items-center justify-between gap-2 bg-[#f2f7f8] border-[#d5e3e5] shrink-0">
+    <div class="flex items-center gap-2.5 min-w-0">
+      <span id="alert-badge-icon" class="w-6 h-6 rounded-md bg-[#008086] text-white flex items-center justify-center shrink-0">
+        <calcite-icon icon="information" scale="s"></calcite-icon>
+      </span>
+      <div class="text-xs truncate">
+        <strong id="alert-banner-title" class="font-sora text-[#001d1e] font-bold tracking-wide">
+          CONNECTING TO ARCGIS ENTERPRISE TELEMETRY
+        </strong>
+        <span id="alert-banner-sub" class="text-slate-600 font-medium ml-2">
+          Complete the ArcGIS Enterprise SSO dialog if prompted to stream live network readings.
+        </span>
+      </div>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       4. MAIN VIEWPORT WORKSPACE (3 ROWS FITTING EXACTLY IN REMAINING HEIGHT)
        ===================================================================== -->
   <main class="workspace-grid">
 
     <!-- ROW 1: THREE BRANCH KPI CARDS -->
     <section id="branch-cards-container" class="grid grid-cols-1 md:grid-cols-3 gap-2.5 shrink-0" aria-label="Branch Flow KPI Cards">
-      <!-- Populated dynamically by renderBranchCards() -->
+      <!-- Rendered dynamically by renderBranchCards() -->
     </section>
 
-    <!-- ROW 2: WATER NETWORK MAP (~67%) + RESERVOIR & NETWORK BALANCE (~33%, EQUAL TOTAL HEIGHT) -->
+    <!-- ROW 2: WATER NETWORK MAP (LEFT) + RESERVOIR & NETWORK BALANCE (RIGHT, EQUAL TOTAL HEIGHT) -->
     <section class="grid grid-cols-1 lg:grid-cols-12 gap-2.5 items-stretch min-h-0">
 
-      <!-- Left Column (8 cols / ~67%): WATER NETWORK MAP -->
+      <!-- Left (8 cols): WATER NETWORK MAP -->
       <div class="lg:col-span-8 op-card h-full">
         <div class="op-card-header">
           <div class="flex items-center gap-2">
@@ -304,41 +324,30 @@
             </h2>
           </div>
           <button id="btn-zoom-sensors" type="button" class="text-[11px] font-semibold text-[#8bf2ff] hover:text-white underline cursor-pointer">
-            Zoom to Network
+            Zoom to Active Sensors
           </button>
         </div>
 
         <div class="relative flex-1 min-h-0 w-full bg-[#001d1e]">
           <div id="viewDiv"></div>
 
-          <!-- Clean Bottom Legend Bar (Flow sensor, Simulation location, Network asset) -->
-          <div class="absolute bottom-2.5 right-2.5 z-10 bg-white/95 backdrop-blur-xs border border-[#d5e3e5] rounded-lg px-3 py-1.5 shadow-md flex items-center gap-4 text-[11px] font-semibold text-[#001d1e]">
-            <div class="flex items-center gap-1.5">
-              <span class="w-3 h-3 rounded-full border-2 border-[#008086] bg-[#8bf2ff]/60 inline-block"></span>
-              <span>Flow sensor</span>
-            </div>
-            <div class="flex items-center gap-1.5">
-              <span class="w-2.5 h-2.5 rotate-45 bg-[#dc2626] inline-block"></span>
-              <span>Simulation location</span>
-            </div>
-            <div class="flex items-center gap-1.5">
-              <span class="w-3 h-3 rounded-full border-2 border-slate-500 bg-slate-200 inline-block"></span>
-              <span>Network asset</span>
-            </div>
-          </div>
-
-          <!-- Subtle Non-Blocking Map Loading Indicator -->
-          <div id="map-loading-pill" class="absolute top-2.5 left-1/2 -translate-x-1/2 z-10 bg-[#001d1e]/90 text-white border border-[#008086] rounded-full px-3 py-1 text-[11px] font-medium flex items-center gap-2 shadow-lg">
-            <span class="w-2 h-2 rounded-full bg-[#00bbd7] animate-ping"></span>
-            <span id="map-loading-text">Loading Enterprise WebMap...</span>
+          <!-- Map Loading Overlay -->
+          <div id="map-overlay" class="absolute inset-0 bg-[#001d1e]/85 backdrop-blur-xs flex flex-col items-center justify-center text-white z-20 p-4 text-center">
+            <calcite-loader id="map-loader" label="Loading Water Network Map" scale="m"></calcite-loader>
+            <p id="map-overlay-title" class="font-sora text-xs font-semibold tracking-wider uppercase mt-2 text-[#8bf2ff]">
+              Signing in to ArcGIS Enterprise...
+            </p>
+            <p id="map-overlay-sub" class="text-xs text-slate-300 mt-1 max-w-md">
+              Awaiting Esri Indonesia SSO authentication for WebMap &amp; FeatureServer access.
+            </p>
           </div>
         </div>
       </div>
 
-      <!-- Right Column (4 cols / ~33%): RESERVOIR (Top) + NETWORK BALANCE (Bottom) matching Map Height -->
+      <!-- Right (4 cols): RESERVOIR • SECONDARY TELEMETRY (Top) + NETWORK BALANCE (Bottom) -->
       <div class="lg:col-span-4 flex flex-col gap-2.5 h-full min-h-0">
 
-        <!-- Top Card: RESERVOIR • SECONDARY TELEMETRY (WU-RES-010) -->
+        <!-- TOP RIGHT: RESERVOIR • SECONDARY TELEMETRY (WU-RES-010) -->
         <div class="op-card flex-1">
           <div class="op-card-header">
             <div class="flex items-center gap-2">
@@ -353,30 +362,29 @@
           </div>
 
           <div class="p-3 flex-1 flex items-center gap-3.5 min-h-0">
-            <!-- Cylindrical Reservoir Tank SVG -->
-            <svg class="w-16 h-16 shrink-0" viewBox="0 0 76 68" fill="none" aria-label="Reservoir Tank">
+            <!-- Cylindrical Tank Graphic -->
+            <svg class="w-14 h-14 shrink-0" viewBox="0 0 76 68" fill="none" aria-label="Reservoir Tank">
               <ellipse cx="38" cy="58" rx="28" ry="6" fill="#cbd5e1" />
-              <path d="M 12 16 L 12 56 A 26 6 0 0 0 64 56 L 64 16 Z" fill="#e6eff0" stroke="#008086" stroke-width="1.6" />
-              <path id="tank-water-fill" d="M 13 26 L 13 56 A 25 5.5 0 0 0 63 56 L 63 26 Z" fill="#00bbd7" fill-opacity="0.45" />
-              <ellipse cx="38" cy="16" rx="26" ry="6" fill="#ffffff" stroke="#008086" stroke-width="1.6" />
+              <path d="M 12 16 L 12 56 A 26 6 0 0 0 64 56 L 64 16 Z" fill="#e6eff0" stroke="#008086" stroke-width="1.5" />
+              <path id="tank-water-fill" d="M 13 28 L 13 56 A 25 5.5 0 0 0 63 56 L 63 28 Z" fill="#00bbd7" fill-opacity="0.45" />
+              <ellipse cx="38" cy="16" rx="26" ry="6" fill="#ffffff" stroke="#008086" stroke-width="1.5" />
             </svg>
-
             <div class="min-w-0 flex-1">
               <div class="flex items-center gap-2">
-                <span class="text-[10px] font-mono font-semibold px-1.5 py-0.5 rounded bg-[#eef4f5] text-[#008086] border border-[#d5e3e5]">WU-RES-010</span>
+                <span class="text-[10px] font-mono font-semibold px-1.5 py-0.5 rounded bg-[#f2f7f8] text-[#008086] border border-[#d5e3e5]">WU-RES-010</span>
                 <span id="tank-updated" class="text-[11px] text-slate-500 tabular-nums">--:--:--</span>
               </div>
-              <div id="tank-level-val" class="font-sora text-lg sm:text-xl font-bold text-[#001d1e] tabular-nums mt-1 truncate">
+              <div id="tank-level-val" class="font-sora text-base sm:text-lg font-bold text-[#001d1e] tabular-nums mt-0.5 truncate">
                 -- L
               </div>
-              <div id="tank-level-sub" class="text-[11px] text-slate-600 font-medium truncate mt-0.5">
+              <div id="tank-level-sub" class="text-[11px] text-slate-600 font-medium truncate">
                 Tank Level Sensor &bull; Secondary storage
               </div>
             </div>
           </div>
         </div>
 
-        <!-- Bottom Card: NETWORK BALANCE -->
+        <!-- BOTTOM RIGHT: NETWORK BALANCE -->
         <div class="op-card flex-1">
           <div class="op-card-header">
             <div class="flex items-center gap-2">
@@ -388,24 +396,24 @@
           <div class="p-3 flex-1 flex flex-col justify-center text-center min-h-0">
             <div class="grid grid-cols-4 divide-x divide-[#d5e3e5]">
               <div class="px-1">
-                <div id="net-total-in" class="font-sora text-base sm:text-lg font-bold text-[#001d1e] tabular-nums">--</div>
-                <div class="text-[10px] text-slate-500 font-semibold leading-tight mt-0.5">LPM<br/>Total Inlet</div>
+                <div id="net-total-in" class="font-sora text-sm sm:text-base font-bold text-[#001d1e] tabular-nums">--</div>
+                <div class="text-[10px] text-slate-500 font-semibold leading-tight mt-0.5">LPM<br/>Inlet</div>
               </div>
               <div class="px-1">
-                <div id="net-total-out" class="font-sora text-base sm:text-lg font-bold text-[#001d1e] tabular-nums">--</div>
-                <div class="text-[10px] text-slate-500 font-semibold leading-tight mt-0.5">LPM<br/>Measured Outlets</div>
+                <div id="net-total-out" class="font-sora text-sm sm:text-base font-bold text-[#001d1e] tabular-nums">--</div>
+                <div class="text-[10px] text-slate-500 font-semibold leading-tight mt-0.5">LPM<br/>Outlets</div>
               </div>
               <div class="px-1">
-                <div id="net-est-loss" class="font-sora text-base sm:text-lg font-bold text-[#dc2626] tabular-nums">--</div>
-                <div id="net-est-loss-lbl" class="text-[10px] text-[#dc2626] font-bold leading-tight mt-0.5">LPM<br/>Estimated Loss</div>
+                <div id="net-est-loss" class="font-sora text-sm sm:text-base font-bold text-[#dc2626] tabular-nums">--</div>
+                <div id="net-est-loss-lbl" class="text-[10px] text-[#dc2626] font-bold leading-tight mt-0.5">LPM<br/>Est. loss</div>
               </div>
               <div class="px-1">
-                <div id="net-imbalance" class="font-sora text-base sm:text-lg font-bold text-[#001d1e] tabular-nums">--%</div>
+                <div id="net-imbalance" class="font-sora text-sm sm:text-base font-bold text-[#001d1e] tabular-nums">--%</div>
                 <div class="text-[10px] text-slate-500 font-semibold leading-tight mt-0.5">Imbalance</div>
               </div>
             </div>
 
-            <div id="net-m3-footer" class="mt-2.5 pt-2 border-t border-[#d5e3e5] text-[11px] font-medium text-slate-600 truncate">
+            <div id="net-m3-footer" class="mt-2 pt-1.5 border-t border-[#d5e3e5] text-[11px] font-medium text-slate-600 truncate">
               -- m&sup3;/day equivalent if current loss persists.
             </div>
           </div>
@@ -424,57 +432,68 @@
           </h2>
         </div>
 
-        <!-- Multi-Select Branch Filter Pills -->
+        <!-- Multi-Select Branch Filter Pills (All Branches, Single, or Multiple) -->
         <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter Flow History by Branch">
+          <span class="text-[11px] text-[#8bf2ff] font-medium mr-1 hidden sm:inline">Branches:</span>
           <button type="button" id="pill-all" class="branch-pill active" data-branch="ALL">All Branches</button>
-          <button type="button" id="pill-Branch A" class="branch-pill active" data-branch="Branch A">Branch A</button>
-          <button type="button" id="pill-Branch B" class="branch-pill active" data-branch="Branch B">Branch B</button>
-          <button type="button" id="pill-Branch C" class="branch-pill active" data-branch="Branch C">Branch C</button>
+          <button type="button" id="pill-Branch A" class="branch-pill active" data-branch="Branch A">Branch A (Left)</button>
+          <button type="button" id="pill-Branch B" class="branch-pill active" data-branch="Branch B">Branch B (Middle)</button>
+          <button type="button" id="pill-Branch C" class="branch-pill active" data-branch="Branch C">Branch C (Right)</button>
         </div>
       </div>
 
-      <div id="charts-container" class="px-3 py-2 flex-1 flex items-center gap-3 relative min-h-0">
+      <div id="charts-container" class="px-3 py-2 flex-1 flex flex-col justify-between gap-1.5 relative min-h-0">
         <!-- Hover Crosshair Tooltip -->
-        <div id="chart-tooltip" class="hidden pointer-events-none absolute z-30 bg-[#001d1e]/95 text-white text-xs rounded-lg px-3 py-2 shadow-xl border border-[#008086] tabular-nums">
-          <div id="tt-timestamp" class="font-sora font-semibold text-[#8bf2ff] border-b border-white/15 pb-1 mb-1">--:--:--</div>
+        <div id="chart-tooltip" class="hidden pointer-events-none absolute z-30 bg-[#001d1e]/95 text-white text-xs rounded-lg px-3 py-1.5 shadow-xl border border-[#008086] tabular-nums">
+          <div id="tt-timestamp" class="font-sora font-semibold text-[#8bf2ff] border-b border-white/15 pb-0.5 mb-1">--:--:--</div>
           <div class="grid grid-cols-2 gap-x-4 gap-y-0.5 text-[11px]">
             <span class="text-[#8bf2ff]">Inlet:</span>
             <span id="tt-inlet" class="font-sora font-bold text-right">-- LPM</span>
             <span class="text-[#00bbd7]">House outlet:</span>
             <span id="tt-house" class="font-sora font-bold text-right">-- LPM</span>
-            <span class="text-slate-300">Pipe-end outlet:</span>
+            <span class="text-slate-300">Pipe-end:</span>
             <span id="tt-pipe" class="font-sora font-bold text-right">-- LPM</span>
             <span class="text-[#f59e0b] border-t border-white/15 pt-0.5 mt-0.5">Residual:</span>
             <span id="tt-residual" class="font-sora font-bold text-[#f59e0b] text-right border-t border-white/15 pt-0.5 mt-0.5">-- LPM</span>
           </div>
         </div>
 
-        <!-- Responsive HTML5 Canvas Chart Container -->
-        <div id="canvas-wrap" class="flex-1 h-full min-h-0 relative">
-          <canvas id="history-canvas" class="block w-full h-full cursor-crosshair"></canvas>
+        <!-- Top Panel: Flow Series (Inlet, House, Pipe-end) -->
+        <div class="flex items-center gap-3 flex-1 min-h-0">
+          <div id="flow-canvas-wrap" class="flex-1 h-full min-h-0 relative">
+            <canvas id="canvas-flow-chart" class="chart-canvas cursor-crosshair"></canvas>
+          </div>
+          <!-- Compact Legend -->
+          <div class="w-44 shrink-0 flex flex-col justify-center gap-1 text-[11px] bg-[#f2f7f8] px-2.5 py-1.5 rounded-lg border border-[#d5e3e5]">
+            <div class="flex items-center gap-1.5">
+              <span class="w-3 h-1 rounded-full shrink-0" style="background-color: var(--brand-ocean-teal);"></span>
+              <span class="text-slate-700 font-medium">Inlet</span>
+              <span id="leg-inlet" class="font-sora font-bold text-[#001d1e] ml-auto tabular-nums">--</span>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <span class="w-3 h-1 rounded-full shrink-0" style="background-color: var(--brand-river-blue);"></span>
+              <span class="text-slate-700 font-medium">House</span>
+              <span id="leg-house" class="font-sora font-bold text-[#001d1e] ml-auto tabular-nums">--</span>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <span class="w-3 h-1 rounded-full shrink-0" style="background-color: var(--brand-deep-terrain);"></span>
+              <span class="text-slate-700 font-medium">Pipe-end</span>
+              <span id="leg-pipe" class="font-sora font-bold text-[#001d1e] ml-auto tabular-nums">--</span>
+            </div>
+          </div>
         </div>
 
-        <!-- Clean Right-Side Series Legend -->
-        <div class="w-48 shrink-0 flex flex-col justify-center gap-1.5 text-[11px] bg-[#eef4f5] px-3 py-2 rounded-lg border border-[#d5e3e5]">
-          <div class="flex items-center gap-2">
-            <span class="w-3.5 h-1 rounded-full shrink-0" style="background-color: var(--brand-ocean-teal);"></span>
-            <span class="text-slate-700 font-medium">Inlet</span>
-            <span id="leg-inlet" class="font-sora font-bold text-[#001d1e] ml-auto tabular-nums">--</span>
+        <div class="border-t border-[#d5e3e5] shrink-0"></div>
+
+        <!-- Bottom Panel: Residual (LPM) -->
+        <div class="flex items-center gap-3 flex-1 min-h-0">
+          <div id="res-canvas-wrap" class="flex-1 h-full min-h-0 relative">
+            <canvas id="canvas-res-chart" class="chart-canvas cursor-crosshair"></canvas>
           </div>
-          <div class="flex items-center gap-2">
-            <span class="w-3.5 h-1 rounded-full shrink-0" style="background-color: var(--brand-river-blue);"></span>
-            <span class="text-slate-700 font-medium">House outlet</span>
-            <span id="leg-house" class="font-sora font-bold text-[#001d1e] ml-auto tabular-nums">--</span>
-          </div>
-          <div class="flex items-center gap-2">
-            <span class="w-3.5 h-1 rounded-full shrink-0" style="background-color: var(--brand-deep-terrain);"></span>
-            <span class="text-slate-700 font-medium">Pipe-end outlet</span>
-            <span id="leg-pipe" class="font-sora font-bold text-[#001d1e] ml-auto tabular-nums">--</span>
-          </div>
-          <div class="border-t border-[#d5e3e5] my-0.5"></div>
-          <div class="flex items-center gap-2">
-            <span id="leg-res-swatch" class="w-3.5 h-1 rounded-full shrink-0 bg-[#f59e0b]"></span>
-            <span class="text-slate-700 font-semibold">Residual (LPM)</span>
+          <!-- Compact Legend -->
+          <div class="w-44 shrink-0 flex items-center gap-1.5 text-[11px] bg-[#f2f7f8] px-2.5 py-1.5 rounded-lg border border-[#d5e3e5]">
+            <span id="leg-res-swatch" class="w-3 h-1 rounded-full shrink-0 bg-[#f59e0b]"></span>
+            <span class="text-slate-700 font-medium">Residual</span>
             <span id="leg-res" class="font-sora font-bold text-[#001d1e] ml-auto tabular-nums">--</span>
           </div>
         </div>
@@ -489,6 +508,7 @@
   <script type="module">
     const [
       esriConfig,
+      OAuthInfo,
       IdentityManager,
       Portal,
       WebMap,
@@ -503,6 +523,7 @@
       Expand
     ] = await $arcgis.import([
       "@arcgis/core/config.js",
+      "@arcgis/core/identity/OAuthInfo.js",
       "@arcgis/core/identity/IdentityManager.js",
       "@arcgis/core/portal/Portal.js",
       "@arcgis/core/WebMap.js",
@@ -518,17 +539,22 @@
     ]);
 
     // =========================================================================
-    // 1. PORTAL & SERVICE ENDPOINTS (NATIVE IDENTITYMANAGER - NO OAUTH OVERRIDE)
+    // 1. PORTAL, OAUTH 2.0 & LAYER CONFIGURATION
     // =========================================================================
     const PORTAL_URL = "https://gis.esriindonesia.co.id/portal";
-    const SHARING_URL = `${PORTAL_URL}/sharing`;
+    const APP_ID = "FSBnEtiYWDUxsAkO";
     const WEBMAP_ID = "9532a41dde0c411f9c78f3f032ec115a";
     const FEATURE_SERVICE_URL = "https://gis.esriindonesia.co.id/server/rest/services/Hosted/Output_Maket_Water_Utilities/FeatureServer/0";
 
-    // Setting esriConfig.portalUrl without overriding OAuthInfo allows ArcGIS Maps SDK's
-    // native IdentityManager dialog ("Sign in to ArcGIS Enterprise" with "ArcGIS login"
-    // accordion + blue "Esri Indonesia SSO" button) to appear automatically when needed.
     esriConfig.portalUrl = PORTAL_URL;
+
+    const oauthInfo = new OAuthInfo({
+      appId: APP_ID,
+      portalUrl: PORTAL_URL,
+      popup: true
+    });
+
+    IdentityManager.registerOAuthInfos([oauthInfo]);
 
     const BRANCH_CONFIG = {
       "Branch A": {
@@ -564,8 +590,8 @@
     // 2. APPLICATION STATE
     // =========================================================================
     const appState = {
-      dataMode: "connecting", // "live" | "cached" | "connecting"
-      portalUser: null,
+      isAuthenticated: false,
+      isOfflineFallback: false,
       selectedBranches: new Set(["Branch A", "Branch B", "Branch C"]),
       countdown: 5,
       latestDevices: {},
@@ -573,7 +599,7 @@
       raw30MinFeatures: [],
       historyBuckets: [],
       simStartLabel: null,
-      hoverIdx: -1,
+      hoverIndex: -1,
       mapView: null,
       highlightLayer: null,
       telemetryLayer: null,
@@ -581,7 +607,7 @@
     };
 
     // =========================================================================
-    // 3. FORMATTING & HYDRAULIC BALANCE UTILITIES
+    // 3. FORMATTING & MATH UTILITIES
     // =========================================================================
     function round2(num) {
       return Math.round((Number(num) + Number.EPSILON) * 100) / 100;
@@ -601,8 +627,8 @@
     }
 
     function fmtDate(epochMs) {
-      const d = epochMs ? new Date(epochMs) : new Date();
-      return d.toLocaleDateString("en-US", {
+      if (!epochMs) return "Dec 03, 2026";
+      return new Date(epochMs).toLocaleDateString("en-US", {
         month: "short",
         day: "2-digit",
         year: "numeric"
@@ -660,81 +686,120 @@
     }
 
     // =========================================================================
-    // 4. REALISTIC OFFLINE / CACHED TELEMETRY FALLBACK (SCHEMA-EXACT)
+    // 4. GRACEFUL OFFLINE FALLBACK DATA (IF ENTERPRISE PORTAL IS UNREACHABLE)
     // =========================================================================
-    function activateCachedFallbackDataset() {
-      appState.dataMode = "cached";
-      const baseMs = Date.now();
-      appState.latestEventMs = baseMs;
+    function activateOfflineFallback(reasonMsg) {
+      appState.isOfflineFallback = true;
+      const nowMs = Date.now();
+      appState.latestEventMs = nowMs;
 
-      // Exact schema records matching Output_Maket_Water_Utilities
+      document.getElementById("hdr-auth-dot").className = "w-2 h-2 rounded-full bg-[#f59e0b]";
+      document.getElementById("hdr-auth-user").textContent = "Preview Telemetry Mode";
+      document.getElementById("hdr-auth-sub").textContent = "Portal unreachable in sandbox";
+      document.getElementById("conn-status-pill").textContent = "Cached Telemetry • 10 devices";
+
+      document.getElementById("map-loader").classList.add("hidden");
+      document.getElementById("map-overlay-title").textContent = "ArcGIS Enterprise Portal Unreachable";
+      document.getElementById("map-overlay-sub").textContent =
+        reasonMsg || "Host on localhost or github.io with registered Redirect URI to stream live WebMap & FeatureServer.";
+
       appState.latestDevices = {
-        "WU-RES-001": { device_id: "WU-RES-001", name: "Branch A Inlet", branch: "Branch A", sensor_role: "Inlet", device_type: "sensor", status: 1, device_state: "NORMAL", leak_status: "NORMAL", flow_lpm: 100.00, unit: "L/s", lat: -6.22485, lng: 106.80912, event_time: baseMs },
-        "WU-RES-004": { device_id: "WU-RES-004", name: "Branch A Customer", branch: "Branch A", sensor_role: "Customer", device_type: "sensor", status: 1, device_state: "NORMAL", leak_status: "NORMAL", flow_lpm: 35.00, unit: "L/s", lat: -6.22510, lng: 106.80918, event_time: baseMs },
-        "WU-RES-007": { device_id: "WU-RES-007", name: "Branch A Return", branch: "Branch A", sensor_role: "Reservoir Return", device_type: "sensor", status: 1, device_state: "NORMAL", leak_status: "NORMAL", flow_lpm: 65.00, unit: "L/s", lat: -6.22535, lng: 106.80925, event_time: baseMs },
+        "WU-RES-001": { device_id: "WU-RES-001", branch: "Branch A", sensor_role: "Inlet", flow_lpm: 650.40, status: 1, device_state: "NORMAL", leak_status: "NORMAL", event_time: nowMs, lng: -117.0815, lat: 32.4012 },
+        "WU-RES-004": { device_id: "WU-RES-004", branch: "Branch A", sensor_role: "Customer", flow_lpm: 228.10, status: 1, device_state: "NORMAL", leak_status: "NORMAL", event_time: nowMs, lng: -117.0815, lat: 32.4006 },
+        "WU-RES-007": { device_id: "WU-RES-007", branch: "Branch A", sensor_role: "Reservoir Return", flow_lpm: 422.30, status: 1, device_state: "NORMAL", leak_status: "NORMAL", event_time: nowMs, lng: -117.0815, lat: 32.4001 },
 
-        "WU-RES-002": { device_id: "WU-RES-002", name: "Branch B Inlet", branch: "Branch B", sensor_role: "Inlet", device_type: "sensor", status: 1, device_state: "NORMAL", leak_status: "WARNING", flow_lpm: 100.00, unit: "L/s", lat: -6.22488, lng: 106.80952, event_time: baseMs },
-        "WU-RES-005": { device_id: "WU-RES-005", name: "Branch B Customer", branch: "Branch B", sensor_role: "Customer", device_type: "sensor", status: 1, device_state: "NORMAL", leak_status: "NORMAL", flow_lpm: 35.00, unit: "L/s", lat: -6.22515, lng: 106.80958, event_time: baseMs },
-        "WU-RES-008": { device_id: "WU-RES-008", name: "Branch B Return", branch: "Branch B", sensor_role: "Reservoir Return", device_type: "sensor", status: 1, device_state: "NORMAL", leak_status: "WARNING", flow_lpm: 63.18, unit: "L/s", lat: -6.22540, lng: 106.80964, event_time: baseMs },
-        "WU-VLV-011": { device_id: "WU-VLV-011", name: "Keran Bocor", branch: "Branch B", sensor_role: "Leak Valve", device_type: "actuator", status: 1, device_state: "LEAK", leak_status: "CRITICAL_LEAK", flow_lpm: 1.82, unit: "L/s", lat: -6.22502, lng: 106.80955, event_time: baseMs },
+        "WU-RES-002": { device_id: "WU-RES-002", branch: "Branch B", sensor_role: "Inlet", flow_lpm: 651.80, status: 1, device_state: "NORMAL", leak_status: "WARNING", event_time: nowMs, lng: -117.0804, lat: 32.4012 },
+        "WU-RES-005": { device_id: "WU-RES-005", branch: "Branch B", sensor_role: "Customer", flow_lpm: 226.40, status: 1, device_state: "NORMAL", leak_status: "WARNING", event_time: nowMs, lng: -117.0804, lat: 32.4006 },
+        "WU-RES-008": { device_id: "WU-RES-008", branch: "Branch B", sensor_role: "Reservoir Return", flow_lpm: 296.95, status: 1, device_state: "NORMAL", leak_status: "WARNING", event_time: nowMs, lng: -117.0804, lat: 32.4001 },
+        "WU-VLV-011": { device_id: "WU-VLV-011", branch: "Branch B", sensor_role: "Leak Valve", flow_lpm: 0, status: 1, device_state: "LEAK", leak_status: "CRITICAL_LEAK", event_time: nowMs, lng: -117.0804, lat: 32.4009 },
 
-        "WU-RES-003": { device_id: "WU-RES-003", name: "Branch C Inlet", branch: "Branch C", sensor_role: "Inlet", device_type: "sensor", status: 1, device_state: "NORMAL", leak_status: "NORMAL", flow_lpm: 100.00, unit: "L/s", lat: -6.22491, lng: 106.80992, event_time: baseMs },
-        "WU-RES-006": { device_id: "WU-RES-006", name: "Branch C Customer", branch: "Branch C", sensor_role: "Customer", device_type: "sensor", status: 1, device_state: "NORMAL", leak_status: "NORMAL", flow_lpm: 35.00, unit: "L/s", lat: -6.22518, lng: 106.80998, event_time: baseMs },
-        "WU-RES-009": { device_id: "WU-RES-009", name: "Branch C Return", branch: "Branch C", sensor_role: "Reservoir Return", device_type: "sensor", status: 1, device_state: "NORMAL", leak_status: "NORMAL", flow_lpm: 65.00, unit: "L/s", lat: -6.22544, lng: 106.81004, event_time: baseMs },
+        "WU-RES-003": { device_id: "WU-RES-003", branch: "Branch C", sensor_role: "Inlet", flow_lpm: 649.90, status: 1, device_state: "NORMAL", leak_status: "NORMAL", event_time: nowMs, lng: -117.0793, lat: 32.4012 },
+        "WU-RES-006": { device_id: "WU-RES-006", branch: "Branch C", sensor_role: "Customer", flow_lpm: 227.50, status: 1, device_state: "NORMAL", leak_status: "NORMAL", event_time: nowMs, lng: -117.0793, lat: 32.4006 },
+        "WU-RES-009": { device_id: "WU-RES-009", branch: "Branch C", sensor_role: "Reservoir Return", flow_lpm: 422.40, status: 1, device_state: "NORMAL", leak_status: "NORMAL", event_time: nowMs, lng: -117.0793, lat: 32.4001 },
 
-        "WU-RES-010": { device_id: "WU-RES-010", name: "Tank Level Sensor", branch: "Main System", sensor_role: "Tank Level", device_type: "sensor", status: 1, device_state: "WARNING", leak_status: "NORMAL", flow_lpm: 0.00, flow_value: 130037.10, norm_value: 130037.10, unit: "L", lat: -6.22532, lng: 106.81022, event_time: baseMs }
+        "WU-RES-010": { device_id: "WU-RES-010", branch: "Main System", sensor_role: "Tank Level", flow_lpm: 0, flow_value: 130037.10, unit: "L", status: 1, device_state: "WARNING", leak_status: "NORMAL", event_time: nowMs, lng: -117.0800, lat: 32.4000 }
       };
 
-      // Generate 120 15-second buckets (30 minutes) of realistic telemetry
-      const feats = [];
-      const totalSteps = 120;
-      const startMs = baseMs - totalSteps * 15000;
+      // Generate 120 15-second buckets (30 minutes)
+      const rawFeats = [];
+      for (let i = 0; i < 120; i++) {
+        const tMs = nowMs - (119 - i) * 15000;
+        const leakActive = i >= 68;
+        const jitter = Math.sin(i * 0.35) * 1.4;
 
-      for (let step = 0; step <= totalSteps; step++) {
-        const tMs = startMs + step * 15000;
-        const leakOn = step >= 48; // Simulation begins 12 minutes in
-        const ramp = leakOn ? Math.min(1, (step - 48) / 14) : 0;
-        const jitter = Math.sin(step * 0.45) * 0.08;
+        // Branch A
+        rawFeats.push({ attributes: { branch: "Branch A", sensor_role: "Inlet", flow_lpm: 650.4 + jitter, leak_status: "NORMAL", event_time: tMs } });
+        rawFeats.push({ attributes: { branch: "Branch A", sensor_role: "Customer", flow_lpm: 228.1 + jitter * 0.4, leak_status: "NORMAL", event_time: tMs } });
+        rawFeats.push({ attributes: { branch: "Branch A", sensor_role: "Reservoir Return", flow_lpm: 422.3 + jitter * 0.6, leak_status: "NORMAL", event_time: tMs } });
 
-        ["Branch A", "Branch B", "Branch C"].forEach((br, bIdx) => {
-          const inletVal = round2(100.0 + jitter * (bIdx === 1 ? 1.2 : 0.6));
-          const houseVal = round2(35.0 - jitter * 0.5);
-          const leakDrop = br === "Branch B" ? round2(1.82 * ramp) : 0;
-          const pipeVal = round2(inletVal - houseVal - leakDrop);
-          const lStatus = br === "Branch B" && leakOn ? "WARNING" : "NORMAL";
+        // Branch B
+        const bRet = leakActive ? 296.95 + jitter * 0.5 : 425.40 + jitter * 0.6;
+        rawFeats.push({ attributes: { branch: "Branch B", sensor_role: "Inlet", flow_lpm: 651.8 + jitter, leak_status: leakActive ? "WARNING" : "NORMAL", event_time: tMs } });
+        rawFeats.push({ attributes: { branch: "Branch B", sensor_role: "Customer", flow_lpm: 226.4 + jitter * 0.4, leak_status: leakActive ? "WARNING" : "NORMAL", event_time: tMs } });
+        rawFeats.push({ attributes: { branch: "Branch B", sensor_role: "Reservoir Return", flow_lpm: bRet, leak_status: leakActive ? "WARNING" : "NORMAL", event_time: tMs } });
 
-          feats.push({ attributes: { branch: br, sensor_role: "Inlet", flow_lpm: inletVal, leak_status: lStatus, event_time: tMs } });
-          feats.push({ attributes: { branch: br, sensor_role: "Customer", flow_lpm: houseVal, leak_status: "NORMAL", event_time: tMs } });
-          feats.push({ attributes: { branch: br, sensor_role: "Reservoir Return", flow_lpm: pipeVal, leak_status: lStatus, event_time: tMs } });
-        });
+        // Branch C
+        rawFeats.push({ attributes: { branch: "Branch C", sensor_role: "Inlet", flow_lpm: 649.9 + jitter, leak_status: "NORMAL", event_time: tMs } });
+        rawFeats.push({ attributes: { branch: "Branch C", sensor_role: "Customer", flow_lpm: 227.5 + jitter * 0.4, leak_status: "NORMAL", event_time: tMs } });
+        rawFeats.push({ attributes: { branch: "Branch C", sensor_role: "Reservoir Return", flow_lpm: 422.4 + jitter * 0.6, leak_status: "NORMAL", event_time: tMs } });
       }
 
-      appState.raw30MinFeatures = feats;
+      appState.raw30MinFeatures = rawFeats;
       rebuildChartBucketsFromSelection();
-      updateMapSelectionGraphics();
       renderAllUI();
     }
 
     // =========================================================================
-    // 5. NATIVE ARCGIS ENTERPRISE AUTHENTICATION + WEBMAP INITIALIZATION
+    // 5. ARCGIS ENTERPRISE OAUTH 2.0 + SSO AUTHENTICATION
     // =========================================================================
-    async function resolvePortalUser() {
+    async function handleSignedIn() {
       try {
-        const cred = await IdentityManager.checkSignInStatus(SHARING_URL);
-        if (cred && cred.userId) {
-          appState.portalUser = cred.userId;
-        }
-        const portal = new Portal({ url: PORTAL_URL, authMode: "auto" });
+        const portal = new Portal({ url: PORTAL_URL, authMode: "immediate" });
         await portal.load();
+        appState.isAuthenticated = true;
+        appState.isOfflineFallback = false;
+
+        document.getElementById("hdr-auth-dot").className = "w-2 h-2 rounded-full bg-[#00a52c]";
         if (portal.user) {
-          appState.portalUser = portal.user.fullName || portal.user.username;
+          document.getElementById("hdr-auth-user").textContent = portal.user.fullName || portal.user.username;
+          document.getElementById("hdr-auth-sub").textContent = `@${portal.user.username} • SSO Active`;
+        } else {
+          document.getElementById("hdr-auth-user").textContent = "ArcGIS Enterprise";
+          document.getElementById("hdr-auth-sub").textContent = "SSO Session Active";
         }
-      } catch (_) {
-        // User not yet signed in; native IdentityManager modal will prompt when WebMap/FeatureLayer loads
+
+        document.getElementById("conn-status-pill").textContent = "Connected • Live FeatureServer";
+        initializeWebMapAndLayer();
+        await fetchLiveTelemetry();
+      } catch (err) {
+        console.warn("Portal load warning:", err);
+        activateOfflineFallback(err?.message);
       }
     }
 
+    async function authenticateEnterprise() {
+      try {
+        await IdentityManager.checkSignInStatus(`${oauthInfo.portalUrl}/sharing`);
+        await handleSignedIn();
+      } catch {
+        try {
+          document.getElementById("map-overlay-title").textContent = "Sign in to ArcGIS Enterprise";
+          document.getElementById("map-overlay-sub").textContent = "Complete Esri Indonesia SSO in the popup window...";
+          await IdentityManager.getCredential(`${oauthInfo.portalUrl}/sharing`);
+          await handleSignedIn();
+        } catch (authErr) {
+          console.warn("Enterprise SSO authentication unavailable or cancelled:", authErr);
+          activateOfflineFallback("Authentication cancelled or Portal unreachable from current origin.");
+        }
+      }
+    }
+
+    // =========================================================================
+    // 6. WEBMAP & FEATURELAYER INITIALIZATION
+    // =========================================================================
     function initializeWebMapAndLayer() {
+      if (appState.mapView) return;
+
       const webmap = new WebMap({
         portalItem: {
           id: WEBMAP_ID,
@@ -769,22 +834,17 @@
       });
       view.ui.add(legendExpand, "top-right");
 
-      view.when(async () => {
-        document.getElementById("map-loading-pill").classList.add("hidden");
+      view.when(() => {
+        document.getElementById("map-overlay").classList.add("hidden");
         webmap.add(highlightLayer);
-        await resolvePortalUser();
         updateMapSelectionGraphics();
-        renderConnectionBadge();
-      }).catch(async err => {
-        console.warn("Enterprise WebMap unreachable or auth declined, switching to cached fallback:", err);
-        document.getElementById("map-loading-text").textContent = "Cached Network View";
-        setTimeout(() => document.getElementById("map-loading-pill").classList.add("hidden"), 2500);
-        if (appState.dataMode !== "live") {
-          activateCachedFallbackDataset();
-        }
+      }).catch(err => {
+        console.warn("WebMap load error:", err);
+        document.getElementById("map-loader").classList.add("hidden");
+        document.getElementById("map-overlay-title").textContent = "Unable to Load WebMap";
+        document.getElementById("map-overlay-sub").textContent = err.message || "Verify Enterprise Portal permissions.";
       });
 
-      // Clicking a map feature toggles that branch in the multi-select chart
       view.on("click", event => {
         view.hitTest(event).then(response => {
           const hit = response.results.find(r => r.graphic?.attributes?.branch);
@@ -819,7 +879,7 @@
 
           const isLeak = id === cfg.leakValveId && (dev.device_state === "LEAK" || dev.leak_status === "CRITICAL_LEAK");
           const ringColor = isLeak ? [220, 38, 38, 0.95] : [0, 187, 215, 0.95];
-          const fillColor = isLeak ? [220, 38, 38, 0.28] : [139, 242, 255, 0.25];
+          const fillColor = isLeak ? [220, 38, 38, 0.25] : [139, 242, 255, 0.22];
 
           appState.highlightLayer.add(new Graphic({
             geometry: { type: "point", longitude: lon, latitude: lat },
@@ -836,16 +896,15 @@
     }
 
     // =========================================================================
-    // 6. LIVE FEATURESERVER POLLING (WITH AUTOMATIC CACHED FALLBACK)
+    // 7. LIVE FEATURESERVER QUERIES (CURRENT STATE + 30-MIN HISTORY)
     // =========================================================================
     async function fetchLiveTelemetry() {
       if (!appState.telemetryLayer || appState.isFetching) return;
       appState.isFetching = true;
+      const pill = document.getElementById("conn-status-pill");
+      pill.textContent = "Syncing...";
 
       try {
-        // Trigger native Esri Enterprise sign-in modal if session is not yet established
-        await IdentityManager.getCredential(SHARING_URL).catch(() => {});
-
         const latestQuery = appState.telemetryLayer.createQuery();
         latestQuery.where = "1=1";
         latestQuery.orderByFields = ["event_time DESC"];
@@ -884,12 +943,10 @@
           if (tMs > maxEventMs) maxEventMs = tMs;
         }
 
-        appState.dataMode = "live";
         appState.latestDevices = devicesMap;
         appState.latestEventMs = maxEventMs || Date.now();
-        await resolvePortalUser();
 
-        // Query last 30 minutes across 3 parallel 10-minute slices
+        // Fetch Last 30 Minutes in three parallel 10-minute slices to avoid maxRecordCount truncation
         const tEnd = appState.latestEventMs;
         const sliceMs = 10 * 60 * 1000;
         const windows = [
@@ -914,11 +971,11 @@
         rebuildChartBucketsFromSelection();
         updateMapSelectionGraphics();
         renderAllUI();
+
+        pill.textContent = `Live • ${Object.keys(devicesMap).length} devices`;
       } catch (err) {
-        console.warn("FeatureServer unreachable, using cached telemetry fallback:", err);
-        if (appState.dataMode !== "live") {
-          activateCachedFallbackDataset();
-        }
+        console.error("Live FeatureServer query failed:", err);
+        pill.textContent = "Query Error (Check SSO)";
       } finally {
         appState.isFetching = false;
       }
@@ -991,7 +1048,7 @@
 
         if (sumI > 0) {
           const res = round2(sumI - (sumH + sumP));
-          if (!firstLeakLabel && (b.warn || Math.abs(res) > 1.0)) {
+          if (!firstLeakLabel && (b.warn || Math.abs(res) > 15)) {
             firstLeakLabel = b.t;
           }
           buckets.push({
@@ -1009,32 +1066,8 @@
     }
 
     // =========================================================================
-    // 7. UI RENDERERS
+    // 8. UI RENDERERS
     // =========================================================================
-    function renderConnectionBadge() {
-      const dot = document.getElementById("conn-dot");
-      const text = document.getElementById("conn-badge-text");
-      const userTag = document.getElementById("conn-user-tag");
-
-      if (appState.dataMode === "live") {
-        dot.style.backgroundColor = "#00a52c";
-        text.textContent = "Live Portal";
-      } else if (appState.dataMode === "cached") {
-        dot.style.backgroundColor = "#f59e0b";
-        text.textContent = "Cached Telemetry";
-      } else {
-        dot.style.backgroundColor = "#00bbd7";
-        text.textContent = "Connecting to Portal...";
-      }
-
-      if (appState.portalUser) {
-        userTag.textContent = appState.portalUser;
-        userTag.classList.remove("hidden");
-      } else {
-        userTag.classList.add("hidden");
-      }
-    }
-
     function renderAllUI() {
       const devices = appState.latestDevices;
       const branchMetrics = {
@@ -1043,19 +1076,18 @@
         "Branch C": computeBranchMetrics("Branch C", devices)
       };
 
-      renderConnectionBadge();
-      renderHeaderAndStatus(devices);
+      renderHeaderAndStatus(devices, branchMetrics);
       renderBranchCards(branchMetrics);
       renderRightPanels(devices, branchMetrics);
-      drawHistoryCanvas();
+      renderCharts();
     }
 
-    function renderHeaderAndStatus(devices) {
+    function renderHeaderAndStatus(devices, branchMetrics) {
       const latestStr = fmtTime(appState.latestEventMs);
       const now = new Date();
 
       document.getElementById("hdr-date").textContent = fmtDate(appState.latestEventMs || now.getTime());
-      document.getElementById("hdr-time").textContent = now.toTimeString().slice(0, 8);
+      document.getElementById("hdr-time").textContent = latestStr;
       document.getElementById("strip-latest-event").textContent = latestStr;
       document.getElementById("strip-last-sync").textContent = now.toTimeString().slice(0, 8);
 
@@ -1067,6 +1099,33 @@
         }
       });
       document.getElementById("strip-fresh-count").textContent = `${freshCount} / ${ALL_FLOW_IDS.length}`;
+
+      const deviating = Object.values(branchMetrics).filter(b => b.isDeviation);
+      const anyData = Object.values(branchMetrics).some(b => b.hasData);
+
+      const banner = document.getElementById("alert-banner");
+      const bannerIcon = document.getElementById("alert-badge-icon");
+      const bannerTitle = document.getElementById("alert-banner-title");
+      const bannerSub = document.getElementById("alert-banner-sub");
+
+      if (!anyData) return;
+
+      if (deviating.length > 0) {
+        const d = deviating[0];
+        banner.className = "mx-4 mt-2 rounded-lg px-3.5 py-1.5 border transition-colors flex items-center justify-between gap-2 bg-[#fffbeb] border-[#f59e0b]/70 shrink-0";
+        bannerIcon.className = "w-6 h-6 rounded-md bg-[#f59e0b] text-white flex items-center justify-center shrink-0";
+        bannerIcon.innerHTML = `<calcite-icon icon="exclamation-mark-triangle" scale="s"></calcite-icon>`;
+        bannerTitle.className = "font-sora text-[#9a3412] font-bold tracking-wide";
+        bannerTitle.textContent = `${d.shortTitle} — FLOW DEVIATION`;
+        bannerSub.textContent = `• Measured imbalance detected (${fmtNum(d.residual)} LPM / ${fmtNum(d.lossPct)}%) • Verify network status.`;
+      } else {
+        banner.className = "mx-4 mt-2 rounded-lg px-3.5 py-1.5 border transition-colors flex items-center justify-between gap-2 bg-[#ecfdf5] border-[#00a52c]/50 shrink-0";
+        bannerIcon.className = "w-6 h-6 rounded-md bg-[#00a52c] text-white flex items-center justify-center shrink-0";
+        bannerIcon.innerHTML = `<calcite-icon icon="check" scale="s"></calcite-icon>`;
+        bannerTitle.className = "font-sora text-[#065f46] font-bold tracking-wide";
+        bannerTitle.textContent = `ALL BRANCHES — BALANCED OPERATION`;
+        bannerSub.textContent = `• All distribution branches operating within normal hydraulic balance.`;
+      }
     }
 
     function renderBranchCards(branchMetrics) {
@@ -1089,13 +1148,13 @@
           : dev
             ? "background-color: var(--alert-amber); color: var(--brand-deep-terrain);"
             : "background-color: var(--brand-land-green); color: #ffffff;";
-        const badgeLabel = !m.hasData ? "SYNCING" : dev ? "FLOW DEVIATION" : "BALANCED";
+        const badgeLabel = !m.hasData ? "WAITING" : dev ? "FLOW DEVIATION" : "BALANCED";
         const resColor = !m.hasData ? "#001d1e" : dev ? "#dc2626" : "#00a52c";
         const resSub = m.hasData && dev ? `LPM (${fmtNum(m.lossPct)}%)` : "LPM";
 
         return `
           <div data-card-branch="${key}" role="button" tabindex="0" class="${cardClasses}" title="Click to toggle ${m.shortTitle} in Flow History chart">
-            <div class="flex items-center justify-between gap-2 border-b border-[#d5e3e5] pb-1.5 mb-1.5">
+            <div class="flex items-center justify-between gap-2 border-b border-[#d5e3e5] pb-1.5 mb-2">
               <div class="flex items-center gap-2 min-w-0">
                 <span class="w-5 h-5 rounded flex items-center justify-center text-white shrink-0"
                   style="background-color: ${isSelected ? 'var(--brand-ocean-teal)' : 'var(--brand-deep-terrain)'};">
@@ -1108,7 +1167,7 @@
                   ${badgeLabel}
                 </span>
               </div>
-              <span class="text-[10px] font-sora font-semibold uppercase px-1.5 py-0.5 rounded ${isSelected ? 'bg-[#008086] text-white' : 'bg-[#eef4f5] text-slate-500'}">
+              <span class="text-[10px] font-sora font-semibold uppercase px-1.5 py-0.5 rounded ${isSelected ? 'bg-[#008086] text-white' : 'bg-[#f2f7f8] text-slate-500'}">
                 ${isSelected ? 'Charted' : 'Filter'}
               </span>
             </div>
@@ -1167,13 +1226,13 @@
           tankBadge.style.color = "#ffffff";
           tankBadge.textContent = "OFFLINE";
           tankVal.textContent = "Level unavailable";
-          tankSub.textContent = "Confirm measurement field and unit.";
+          tankSub.textContent = "Telemetry offline • Check sensor link.";
         } else if (stateStr === "WARNING") {
           tankBadge.style.backgroundColor = "var(--alert-amber)";
           tankBadge.style.color = "var(--brand-deep-terrain)";
           tankBadge.textContent = "WARNING";
           tankVal.textContent = `${fmtNum(tank.flow_value)} ${unitStr}`;
-          tankSub.textContent = "State: WARNING • Verify reservoir threshold.";
+          tankSub.textContent = "State: WARNING • Verify tank threshold.";
         } else {
           tankBadge.style.backgroundColor = "var(--brand-land-green)";
           tankBadge.style.color = "#ffffff";
@@ -1200,7 +1259,7 @@
       const netLossLbl = document.getElementById("net-est-loss-lbl");
       netLossEl.textContent = fmtNum(netLoss);
 
-      if (Math.abs(imbPct) > 0.5) {
+      if (Math.abs(imbPct) > 1.0) {
         netLossEl.style.color = "#dc2626";
         netLossLbl.style.color = "#dc2626";
       } else {
@@ -1213,32 +1272,49 @@
     }
 
     // =========================================================================
-    // 8. RESPONSIVE HTML5 CANVAS CHART (FLOW + RESIDUAL • LAST 30 MIN)
+    // 9. FULL-WIDTH SYNCHRONIZED HIGH-DPI HTML5 CANVAS CHARTS (LAST 30 MIN)
     // =========================================================================
-    const chartGeometry = { padL: 52, padR: 16, plotW: 0, width: 0, height: 0 };
-
-    function drawHistoryCanvas() {
-      const canvas = document.getElementById("history-canvas");
-      const wrap = document.getElementById("canvas-wrap");
-      if (!canvas || !wrap) return;
+    function renderCharts() {
+      const hist = appState.historyBuckets;
+      const flowWrap = document.getElementById("flow-canvas-wrap");
+      const resWrap = document.getElementById("res-canvas-wrap");
+      const canvasFlow = document.getElementById("canvas-flow-chart");
+      const canvasRes = document.getElementById("canvas-res-chart");
 
       const dpr = window.devicePixelRatio || 1;
-      const rect = wrap.getBoundingClientRect();
-      const W = Math.max(320, Math.floor(rect.width));
-      const H = Math.max(120, Math.floor(rect.height));
+      const W1 = Math.max(300, Math.floor(flowWrap.clientWidth || 900));
+      const H1 = Math.max(70, Math.floor(flowWrap.clientHeight || 110));
+      const W2 = Math.max(300, Math.floor(resWrap.clientWidth || 900));
+      const H2 = Math.max(60, Math.floor(resWrap.clientHeight || 90));
 
-      canvas.width = W * dpr;
-      canvas.height = H * dpr;
-      const ctx = canvas.getContext("2d");
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.clearRect(0, 0, W, H);
+      canvasFlow.width = W1 * dpr;
+      canvasFlow.height = H1 * dpr;
+      canvasRes.width = W2 * dpr;
+      canvasRes.height = H2 * dpr;
 
-      const hist = appState.historyBuckets;
+      const ctx1 = canvasFlow.getContext("2d");
+      const ctx2 = canvasRes.getContext("2d");
+      ctx1.scale(dpr, dpr);
+      ctx2.scale(dpr, dpr);
+
+      ctx1.clearRect(0, 0, W1, H1);
+      ctx2.clearRect(0, 0, W2, H2);
+
       if (!hist || hist.length < 2) {
-        ctx.fillStyle = "#64748b";
-        ctx.font = "500 12px 'Plus Jakarta Sans', sans-serif";
-        ctx.textAlign = "center";
-        ctx.fillText("Waiting for 30-minute telemetry history...", W / 2, H / 2);
+        document.getElementById("leg-inlet").textContent = "--";
+        document.getElementById("leg-house").textContent = "--";
+        document.getElementById("leg-pipe").textContent  = "--";
+        document.getElementById("leg-res").textContent   = "--";
+
+        ctx1.fillStyle = "#64748b";
+        ctx1.font = "500 12px 'Plus Jakarta Sans', sans-serif";
+        ctx1.textAlign = "center";
+        ctx1.fillText("Waiting for 30-minute telemetry history...", W1 / 2, H1 / 2);
+
+        ctx2.fillStyle = "#64748b";
+        ctx2.font = "500 12px 'Plus Jakarta Sans', sans-serif";
+        ctx2.textAlign = "center";
+        ctx2.fillText("Residual time-series pending...", W2 / 2, H2 / 2);
         return;
       }
 
@@ -1248,58 +1324,64 @@
       document.getElementById("leg-pipe").textContent  = fmtNum(latestPt.p);
       document.getElementById("leg-res").textContent   = fmtNum(latestPt.r);
 
-      const isHighRes = Math.abs(latestPt.r) > 1.0;
-      const resColor = isHighRes ? "#dc2626" : "#f59e0b";
-      document.getElementById("leg-res-swatch").style.backgroundColor = resColor;
+      const isHighRes = Math.abs(latestPt.r) > 10;
+      document.getElementById("leg-res-swatch").style.backgroundColor = isHighRes ? "#dc2626" : "#f59e0b";
 
-      // Split Canvas vertically: Top 60% = Flow (LPM), Bottom 40% = Residual (LPM)
-      const padL = 52;
-      const padR = 16;
-      const plotW = W - padL - padR;
-      chartGeometry.padL = padL;
-      chartGeometry.padR = padR;
-      chartGeometry.plotW = plotW;
-      chartGeometry.width = W;
-      chartGeometry.height = H;
-
-      const topY0 = 10;
-      const topH = Math.floor(H * 0.54) - topY0;
-      const botY0 = Math.floor(H * 0.62);
-      const botH = H - botY0 - 18;
-
+      const padL = 54, padR = 14, padT1 = 10, padB1 = 18;
+      const plotW = W1 - padL - padR;
+      const plotH1 = H1 - padT1 - padB1;
       const getX = idx => padL + (idx / (hist.length - 1)) * plotW;
 
-      // --- TOP PANEL: FLOW SERIES ---
-      const allFlows = hist.flatMap(d => [d.i, d.h, d.p]);
-      const maxFlow = Math.max(100, Math.ceil(Math.max(...allFlows) / 50) * 50);
-      const getYTop = v => topY0 + topH - (v / maxFlow) * topH;
+      const simIdx = appState.simStartLabel ? hist.findIndex(d => d.t === appState.simStartLabel) : -1;
+      const simX = simIdx >= 0 ? getX(simIdx) : null;
 
-      [0, Math.round(maxFlow * 0.5), maxFlow].forEach(val => {
-        const y = getYTop(val);
-        ctx.strokeStyle = "#d5e3e5";
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.moveTo(padL, y);
-        ctx.lineTo(W - padR, y);
-        ctx.stroke();
+      // --- TOP FLOW CHART ---
+      const allFlowVals = hist.flatMap(d => [d.i, d.h, d.p]);
+      const maxFlow = Math.max(100, Math.ceil(Math.max(...allFlowVals) / 100) * 100);
+      const getY1 = v => padT1 + plotH1 - (v / maxFlow) * plotH1;
 
-        ctx.fillStyle = "#64748b";
-        ctx.font = "600 9.5px 'Plus Jakarta Sans', sans-serif";
-        ctx.textAlign = "right";
-        ctx.fillText(String(val), padL - 6, y + 3);
+      const yTicks1 = [0, Math.round(maxFlow * 0.5), maxFlow];
+      ctx1.font = "600 9.5px 'Plus Jakarta Sans', sans-serif";
+      ctx1.textAlign = "right";
+      ctx1.textBaseline = "middle";
+
+      yTicks1.forEach(v => {
+        const y = getY1(v);
+        ctx1.strokeStyle = "#d5e3e5";
+        ctx1.lineWidth = 1;
+        ctx1.beginPath();
+        ctx1.moveTo(padL, y);
+        ctx1.lineTo(W1 - padR, y);
+        ctx1.stroke();
+
+        ctx1.fillStyle = "#64748b";
+        ctx1.fillText(String(v), padL - 7, y);
       });
 
-      // Top Y-axis label
-      ctx.save();
-      ctx.translate(12, topY0 + topH / 2);
-      ctx.rotate(-Math.PI / 2);
-      ctx.fillStyle = "#001d1e";
-      ctx.font = "700 9.5px 'Plus Jakarta Sans', sans-serif";
-      ctx.textAlign = "center";
-      ctx.fillText("Flow (LPM)", 0, 0);
-      ctx.restore();
+      // Y-Axis Title
+      ctx1.save();
+      ctx1.translate(12, padT1 + plotH1 / 2);
+      ctx1.rotate(-Math.PI / 2);
+      ctx1.fillStyle = "#001d1e";
+      ctx1.font = "700 9.5px 'Plus Jakarta Sans', sans-serif";
+      ctx1.textAlign = "center";
+      ctx1.fillText("Flow (LPM)", 0, 0);
+      ctx1.restore();
 
-      function strokeLine(accessor, color, width, dash = []) {
+      // X-Axis Labels
+      const xStep = Math.max(1, Math.floor(hist.length / 6));
+      ctx1.fillStyle = "#64748b";
+      ctx1.font = "600 9.5px 'Plus Jakarta Sans', sans-serif";
+      ctx1.textAlign = "center";
+      ctx1.textBaseline = "alphabetic";
+      hist.forEach((d, idx) => {
+        if (idx % xStep === 0 || idx === hist.length - 1) {
+          ctx1.fillText(d.t.slice(0, 5), getX(idx), H1 - 3);
+        }
+      });
+
+      // Helper to draw line series
+      function drawLineSeries(ctx, accessor, color, width, dash = []) {
         ctx.save();
         ctx.strokeStyle = color;
         ctx.lineWidth = width;
@@ -1308,7 +1390,7 @@
         ctx.beginPath();
         hist.forEach((d, idx) => {
           const x = getX(idx);
-          const y = getYTop(accessor(d));
+          const y = getY1(accessor(d));
           if (idx === 0) ctx.moveTo(x, y);
           else ctx.lineTo(x, y);
         });
@@ -1316,179 +1398,210 @@
         ctx.restore();
       }
 
-      strokeLine(d => d.i, "#008086", 2.2);
-      strokeLine(d => d.h, "#00bbd7", 2.0);
-      strokeLine(d => d.p, "#001d1e", 2.0, [4, 2]);
+      drawLineSeries(ctx1, d => d.i, "#008086", 2.2);
+      drawLineSeries(ctx1, d => d.h, "#00bbd7", 2.0);
+      drawLineSeries(ctx1, d => d.p, "#001d1e", 2.0, [4, 2]);
 
-      // --- BOTTOM PANEL: RESIDUAL SERIES ---
+      if (simX !== null) {
+        ctx1.save();
+        ctx1.strokeStyle = "#dc2626";
+        ctx1.lineWidth = 1.5;
+        ctx1.setLineDash([4, 3]);
+        ctx1.beginPath();
+        ctx1.moveTo(simX, padT1);
+        ctx1.lineTo(simX, H1 - padB1);
+        ctx1.stroke();
+        ctx1.restore();
+      }
+
+      // --- BOTTOM RESIDUAL CHART ---
+      const padT2 = 8, padB2 = 18;
+      const plotH2 = H2 - padT2 - padB2;
       const rVals = hist.map(d => d.r);
-      const minR = Math.min(0, Math.floor(Math.min(...rVals)));
-      const maxR = Math.max(3, Math.ceil(Math.max(...rVals) * 1.2));
-      const getYBot = v => botY0 + botH - ((v - minR) / (maxR - minR)) * botH;
+      const minR = Math.min(0, Math.floor(Math.min(...rVals) / 10) * 10);
+      const maxR = Math.max(5, Math.ceil(Math.max(...rVals) / 10) * 10);
+      const getY2 = v => padT2 + plotH2 - ((v - minR) / (maxR - minR)) * plotH2;
 
-      [minR, Math.round(maxR * 0.5), maxR].filter((v, i, a) => a.indexOf(v) === i).forEach(val => {
-        const y = getYBot(val);
-        ctx.strokeStyle = val === 0 ? "#94a3b8" : "#d5e3e5";
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.moveTo(padL, y);
-        ctx.lineTo(W - padR, y);
-        ctx.stroke();
+      const yTicks2 = [minR, 0, maxR].filter((v, i, arr) => arr.indexOf(v) === i);
+      ctx2.font = "600 9.5px 'Plus Jakarta Sans', sans-serif";
+      ctx2.textAlign = "right";
+      ctx2.textBaseline = "middle";
 
-        ctx.fillStyle = "#64748b";
-        ctx.font = "600 9.5px 'Plus Jakarta Sans', sans-serif";
-        ctx.textAlign = "right";
-        ctx.fillText(String(val), padL - 6, y + 3);
+      yTicks2.forEach(v => {
+        const y = getY2(v);
+        const isZero = v === 0;
+        ctx2.save();
+        ctx2.strokeStyle = isZero ? "#94a3b8" : "#d5e3e5";
+        ctx2.lineWidth = 1;
+        if (isZero) ctx2.setLineDash([3, 3]);
+        ctx2.beginPath();
+        ctx2.moveTo(padL, y);
+        ctx2.lineTo(W2 - padR, y);
+        ctx2.stroke();
+        ctx2.restore();
+
+        ctx2.fillStyle = "#64748b";
+        ctx2.fillText(String(v), padL - 7, y);
       });
 
-      // Bottom Y-axis label
-      ctx.save();
-      ctx.translate(12, botY0 + botH / 2);
-      ctx.rotate(-Math.PI / 2);
-      ctx.fillStyle = "#001d1e";
-      ctx.font = "700 9.5px 'Plus Jakarta Sans', sans-serif";
-      ctx.textAlign = "center";
-      ctx.fillText("Residual", 0, 0);
-      ctx.restore();
+      ctx2.save();
+      ctx2.translate(12, padT2 + plotH2 / 2);
+      ctx2.rotate(-Math.PI / 2);
+      ctx2.fillStyle = "#001d1e";
+      ctx2.font = "700 9.5px 'Plus Jakarta Sans', sans-serif";
+      ctx2.textAlign = "center";
+      ctx2.fillText("Residual", 0, 0);
+      ctx2.restore();
 
-      // Residual area fill
-      ctx.save();
-      ctx.beginPath();
-      hist.forEach((d, idx) => {
-        const x = getX(idx);
-        const y = getYBot(d.r);
-        if (idx === 0) ctx.moveTo(x, y);
-        else ctx.lineTo(x, y);
-      });
-      ctx.lineTo(getX(hist.length - 1), getYBot(0));
-      ctx.lineTo(getX(0), getYBot(0));
-      ctx.closePath();
-      ctx.fillStyle = isHighRes ? "rgba(220, 38, 38, 0.14)" : "rgba(245, 158, 11, 0.16)";
-      ctx.fill();
-      ctx.restore();
-
-      // Residual line
-      ctx.save();
-      ctx.strokeStyle = resColor;
-      ctx.lineWidth = 2.2;
-      ctx.lineJoin = "round";
-      ctx.beginPath();
-      hist.forEach((d, idx) => {
-        const x = getX(idx);
-        const y = getYBot(d.r);
-        if (idx === 0) ctx.moveTo(x, y);
-        else ctx.lineTo(x, y);
-      });
-      ctx.stroke();
-      ctx.restore();
-
-      // Shared X-Axis Time Labels
-      const xStep = Math.max(1, Math.floor(hist.length / 6));
-      ctx.fillStyle = "#64748b";
-      ctx.font = "600 9.5px 'Plus Jakarta Sans', sans-serif";
-      ctx.textAlign = "center";
+      ctx2.fillStyle = "#64748b";
+      ctx2.font = "600 9.5px 'Plus Jakarta Sans', sans-serif";
+      ctx2.textAlign = "center";
+      ctx2.textBaseline = "alphabetic";
       hist.forEach((d, idx) => {
         if (idx % xStep === 0 || idx === hist.length - 1) {
-          ctx.fillText(d.t.slice(0, 5), getX(idx), H - 4);
+          ctx2.fillText(d.t.slice(0, 5), getX(idx), H2 - 3);
         }
       });
 
-      // Simulation Start Guide Line
-      const simIdx = appState.simStartLabel ? hist.findIndex(d => d.t === appState.simStartLabel) : -1;
-      if (simIdx >= 0) {
-        const sx = getX(simIdx);
-        ctx.save();
-        ctx.strokeStyle = "#dc2626";
-        ctx.lineWidth = 1.4;
-        ctx.setLineDash([4, 3]);
-        ctx.beginPath();
-        ctx.moveTo(sx, topY0);
-        ctx.lineTo(sx, botY0 + botH);
-        ctx.stroke();
-        ctx.restore();
+      const lineColorR = isHighRes ? "#dc2626" : "#f59e0b";
+      const zeroY = getY2(0);
+
+      // Area fill
+      ctx2.save();
+      ctx2.fillStyle = isHighRes ? "rgba(220, 38, 38, 0.14)" : "rgba(245, 158, 11, 0.16)";
+      ctx2.beginPath();
+      hist.forEach((d, idx) => {
+        const x = getX(idx);
+        const y = getY2(d.r);
+        if (idx === 0) ctx2.moveTo(x, y);
+        else ctx2.lineTo(x, y);
+      });
+      ctx2.lineTo(getX(hist.length - 1), zeroY);
+      ctx2.lineTo(getX(0), zeroY);
+      ctx2.closePath();
+      ctx2.fill();
+      ctx2.restore();
+
+      // Residual line
+      ctx2.save();
+      ctx2.strokeStyle = lineColorR;
+      ctx2.lineWidth = 2.2;
+      ctx2.lineJoin = "round";
+      ctx2.beginPath();
+      hist.forEach((d, idx) => {
+        const x = getX(idx);
+        const y = getY2(d.r);
+        if (idx === 0) ctx2.moveTo(x, y);
+        else ctx2.lineTo(x, y);
+      });
+      ctx2.stroke();
+      ctx2.restore();
+
+      if (simX !== null) {
+        ctx2.save();
+        ctx2.strokeStyle = "#dc2626";
+        ctx2.lineWidth = 1.5;
+        ctx2.setLineDash([4, 3]);
+        ctx2.beginPath();
+        ctx2.moveTo(simX, padT2);
+        ctx2.lineTo(simX, H2 - padB2);
+        ctx2.stroke();
+        ctx2.restore();
       }
 
-      // Hover Crosshair & Active Point Markers
-      if (appState.hoverIdx >= 0 && appState.hoverIdx < hist.length) {
-        const idx = appState.hoverIdx;
+      // Draw Hover Crosshair & Active Markers if hovering
+      if (appState.hoverIndex >= 0 && appState.hoverIndex < hist.length) {
+        const idx = appState.hoverIndex;
         const pt = hist[idx];
         const cx = getX(idx);
 
-        ctx.save();
-        ctx.strokeStyle = "#008086";
-        ctx.lineWidth = 1.2;
-        ctx.setLineDash([2, 2]);
-        ctx.beginPath();
-        ctx.moveTo(cx, topY0);
-        ctx.lineTo(cx, botY0 + botH);
-        ctx.stroke();
-        ctx.restore();
-
+        // Crosshairs
         [
-          [getYTop(pt.i), "#008086"],
-          [getYTop(pt.h), "#00bbd7"],
-          [getYTop(pt.p), "#001d1e"],
-          [getYBot(pt.r), resColor]
-        ].forEach(([cy, fill]) => {
-          ctx.beginPath();
-          ctx.arc(cx, cy, 4, 0, Math.PI * 2);
-          ctx.fillStyle = fill;
-          ctx.fill();
-          ctx.strokeStyle = "#ffffff";
-          ctx.lineWidth = 1.5;
-          ctx.stroke();
+          [ctx1, padT1, H1 - padB1],
+          [ctx2, padT2, H2 - padB2]
+        ].forEach(([c, topY, botY]) => {
+          c.save();
+          c.strokeStyle = "#008086";
+          c.lineWidth = 1.2;
+          c.setLineDash([2, 2]);
+          c.beginPath();
+          c.moveTo(cx, topY);
+          c.lineTo(cx, botY);
+          c.stroke();
+          c.restore();
         });
+
+        // Dots
+        function drawDot(c, x, y, fill) {
+          c.save();
+          c.fillStyle = fill;
+          c.strokeStyle = "#ffffff";
+          c.lineWidth = 1.5;
+          c.beginPath();
+          c.arc(x, y, 3.8, 0, Math.PI * 2);
+          c.fill();
+          c.stroke();
+          c.restore();
+        }
+
+        drawDot(ctx1, cx, getY1(pt.i), "#008086");
+        drawDot(ctx1, cx, getY1(pt.h), "#00bbd7");
+        drawDot(ctx1, cx, getY1(pt.p), "#001d1e");
+        drawDot(ctx2, cx, getY2(pt.r), lineColorR);
       }
     }
 
-    // Canvas Pointer Hover Interaction
-    const historyCanvas = document.getElementById("history-canvas");
-    function handleCanvasPointer(evt) {
-      const hist = appState.historyBuckets;
-      if (!hist || hist.length < 2) return;
+    function bindCanvasHover(canvasEl) {
+      function onMove(evt) {
+        const hist = appState.historyBuckets;
+        if (!hist || hist.length < 2) return;
 
-      const rect = historyCanvas.getBoundingClientRect();
-      const clientX = evt.touches ? evt.touches[0].clientX : evt.clientX;
-      const relX = clientX - rect.left;
-      const clampedX = Math.max(chartGeometry.padL, Math.min(chartGeometry.width - chartGeometry.padR, relX));
-      const idx = Math.round(((clampedX - chartGeometry.padL) / chartGeometry.plotW) * (hist.length - 1));
-      const pt = hist[idx];
-      if (!pt) return;
+        const rect = canvasEl.getBoundingClientRect();
+        const clientX = evt.touches ? evt.touches[0].clientX : evt.clientX;
+        const relX = clientX - rect.left;
+        const padL = 54, padR = 14;
+        const plotW = Math.max(1, rect.width - padL - padR);
+        const clampedX = Math.max(padL, Math.min(rect.width - padR, relX));
+        const idx = Math.round(((clampedX - padL) / plotW) * (hist.length - 1));
 
-      appState.hoverIdx = idx;
-      drawHistoryCanvas();
+        appState.hoverIndex = idx;
+        renderCharts();
 
-      const tt = document.getElementById("chart-tooltip");
-      const wrapRect = document.getElementById("charts-container").getBoundingClientRect();
-      const selLabel = appState.selectedBranches.size === 3
-        ? "All Branches"
-        : Array.from(appState.selectedBranches).join(" + ");
+        const pt = hist[idx];
+        if (!pt) return;
 
-      document.getElementById("tt-timestamp").textContent = `${pt.t} • ${selLabel}`;
-      document.getElementById("tt-inlet").textContent = `${fmtNum(pt.i)} LPM`;
-      document.getElementById("tt-house").textContent = `${fmtNum(pt.h)} LPM`;
-      document.getElementById("tt-pipe").textContent = `${fmtNum(pt.p)} LPM`;
-      document.getElementById("tt-residual").textContent = `${fmtNum(pt.r)} LPM`;
+        const tt = document.getElementById("chart-tooltip");
+        const wrapRect = document.getElementById("charts-container").getBoundingClientRect();
+        const selLabel = appState.selectedBranches.size === 3
+          ? "All Branches"
+          : Array.from(appState.selectedBranches).join(" + ");
 
-      tt.classList.remove("hidden");
-      const leftOffset = Math.min(wrapRect.width - 230, Math.max(12, clientX - wrapRect.left + 14));
-      tt.style.left = `${leftOffset}px`;
-      tt.style.top = "6px";
+        document.getElementById("tt-timestamp").textContent = `${pt.t} • ${selLabel}`;
+        document.getElementById("tt-inlet").textContent = `${fmtNum(pt.i)} LPM`;
+        document.getElementById("tt-house").textContent = `${fmtNum(pt.h)} LPM`;
+        document.getElementById("tt-pipe").textContent = `${fmtNum(pt.p)} LPM`;
+        document.getElementById("tt-residual").textContent = `${fmtNum(pt.r)} LPM`;
+
+        tt.classList.remove("hidden");
+        const leftOffset = Math.min(wrapRect.width - 210, Math.max(12, clientX - wrapRect.left + 14));
+        tt.style.left = `${leftOffset}px`;
+        tt.style.top = "6px";
+      }
+
+      function onLeave() {
+        appState.hoverIndex = -1;
+        renderCharts();
+        document.getElementById("chart-tooltip").classList.add("hidden");
+      }
+
+      canvasEl.addEventListener("mousemove", onMove);
+      canvasEl.addEventListener("touchmove", onMove, { passive: true });
+      canvasEl.addEventListener("mouseleave", onLeave);
+      canvasEl.addEventListener("touchend", onLeave);
     }
-
-    function clearCanvasPointer() {
-      appState.hoverIdx = -1;
-      document.getElementById("chart-tooltip").classList.add("hidden");
-      drawHistoryCanvas();
-    }
-
-    historyCanvas.addEventListener("mousemove", handleCanvasPointer);
-    historyCanvas.addEventListener("touchmove", handleCanvasPointer, { passive: true });
-    historyCanvas.addEventListener("mouseleave", clearCanvasPointer);
-    historyCanvas.addEventListener("touchend", clearCanvasPointer);
 
     // =========================================================================
-    // 9. MULTI-SELECT BRANCH CONTROLS & TIMERS
+    // 10. MULTI-SELECT BRANCH CONTROLS & EVENT LISTENERS
     // =========================================================================
     function syncBranchPillsUI() {
       const allSelected = appState.selectedBranches.size === 3;
@@ -1535,20 +1648,27 @@
 
     document.getElementById("btn-manual-refresh").addEventListener("click", () => {
       appState.countdown = 5;
-      fetchLiveTelemetry();
+      if (appState.isAuthenticated) {
+        fetchLiveTelemetry();
+      } else if (!appState.isOfflineFallback) {
+        authenticateEnterprise();
+      } else {
+        activateOfflineFallback();
+      }
     });
 
-    // ResizeObserver for Responsive HTML5 Canvas Chart
+    bindCanvasHover(document.getElementById("canvas-flow-chart"));
+    bindCanvasHover(document.getElementById("canvas-res-chart"));
+
+    // ResizeObserver for Responsive Non-Scrolling High-DPI Canvas Charts
     const chartResizeObserver = new ResizeObserver(() => {
-      drawHistoryCanvas();
+      renderCharts();
     });
-    chartResizeObserver.observe(document.getElementById("canvas-wrap"));
+    chartResizeObserver.observe(document.getElementById("charts-container"));
 
-    // 1-Second Clock & 5-Second Live Telemetry Sync Loop
+    // 5-Second Live Polling Ticker
     setInterval(() => {
-      const now = new Date();
-      document.getElementById("hdr-time").textContent = now.toTimeString().slice(0, 8);
-
+      if (!appState.isAuthenticated) return;
       appState.countdown -= 1;
       if (appState.countdown <= 0) {
         appState.countdown = 5;
@@ -1558,7 +1678,7 @@
     }, 1000);
 
     // =========================================================================
-    // 10. INITIAL BOOT
+    // 11. INITIAL BOOT (AUTOMATIC OAUTH 2.0 + ENTERPRISE SSO FLOW)
     // =========================================================================
     renderBranchCards({
       "Branch A": computeBranchMetrics("Branch A", {}),
@@ -1566,8 +1686,7 @@
       "Branch C": computeBranchMetrics("Branch C", {})
     });
 
-    initializeWebMapAndLayer();
-    fetchLiveTelemetry();
+    authenticateEnterprise();
   </script>
 </body>
 </html>
