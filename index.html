@@ -218,6 +218,10 @@
         </div>
 
         <h1 class="font-sora text-sm sm:text-base lg:text-lg font-bold tracking-wider text-white truncate">
+          WATER NETWORK | LIVE OPERATIONS
+        </h1>
+      </div>
+
       <!-- Right: Subtle Enterprise Session Indicator + Live Polling Badge + Real-Time Clock -->
       <div class="flex items-center gap-2.5 shrink-0">
         <div class="flex items-center gap-2 bg-white/10 border border-[#8bf2ff]/30 rounded-lg px-2.5 py-1">
@@ -643,7 +647,274 @@
       telemetryLayer: null,
       isFetching: false
     };
-// ... existing code ... -->
+
+    // =========================================================================
+    // 3. FORMATTING & HYDRAULIC METRIC HELPERS
+    // =========================================================================
+    function fmtDate(ms) {
+      if (!ms) return "--";
+      return new Date(Number(ms)).toLocaleDateString("en-US", {
+        month: "short",
+        day: "2-digit",
+        year: "numeric"
+      });
+    }
+
+    function fmtTime(ms) {
+      if (!ms) return "--:--:--";
+      return new Date(Number(ms)).toTimeString().slice(0, 8);
+    }
+
+    function toSqlTimestamp(ms) {
+      const d = new Date(Number(ms));
+      const pad = n => String(n).padStart(2, "0");
+      return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())} ` +
+             `${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}:${pad(d.getUTCSeconds())}`;
+    }
+
+    function round2(val) {
+      return Math.round((Number(val || 0) + Number.EPSILON) * 100) / 100;
+    }
+
+    const numFormatter = new Intl.NumberFormat("en-US", {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2
+    });
+
+    function fmtNum(val) {
+      if (val === null || val === undefined || Number.isNaN(Number(val))) return "--";
+      return numFormatter.format(Number(val));
+    }
+
+    function computeBranchMetrics(branchKey, devices) {
+      const cfg = BRANCH_CONFIG[branchKey];
+      const inletDev = devices[cfg.inletId];
+      const houseDev = devices[cfg.houseId];
+      const pipeDev = devices[cfg.pipeId];
+      const leakDev = cfg.leakValveId ? devices[cfg.leakValveId] : null;
+
+      const hasData = Boolean(inletDev || houseDev || pipeDev);
+      const inlet = inletDev ? round2(inletDev.flow_lpm) : 0;
+      const house = houseDev ? round2(houseDev.flow_lpm) : 0;
+      const pipeEnd = pipeDev ? round2(pipeDev.flow_lpm) : 0;
+      const residual = round2(inlet - (house + pipeEnd));
+      const lossPct = inlet > 0 ? round2((residual / inlet) * 100) : 0;
+
+      const leakActive = Boolean(
+        leakDev &&
+        (String(leakDev.device_state || "").toUpperCase() === "LEAK" ||
+         String(leakDev.leak_status || "").toUpperCase() === "CRITICAL_LEAK")
+      );
+      const warnActive = [inletDev, houseDev, pipeDev].some(
+        d => d && String(d.leak_status || "").toUpperCase() === "WARNING"
+      );
+      const isDeviation = hasData && (leakActive || warnActive || Math.abs(lossPct) > 1.0);
+
+      return {
+        branchKey,
+        shortTitle: cfg.shortTitle,
+        hasData,
+        inlet,
+        house,
+        pipeEnd,
+        residual,
+        lossPct,
+        isDeviation,
+        leakActive
+      };
+    }
+
+    // =========================================================================
+    // 4. WEBMAP INITIALIZATION & SENSOR HIGHLIGHT OVERLAY
+    // =========================================================================
+    async function initMap() {
+      const mapFailsafe = setTimeout(() => {
+        hideMapOverlay();
+      }, 6000);
+
+      try {
+        const portal = new Portal({ url: PORTAL_URL });
+        const webmap = new WebMap({
+          portalItem: {
+            id: WEBMAP_ID,
+            portal
+          }
+        });
+
+        appState.highlightLayer = new GraphicsLayer({
+          title: "Selected Branch Sensors"
+        });
+        webmap.add(appState.highlightLayer);
+
+        const view = new MapView({
+          container: "viewDiv",
+          map: webmap,
+          ui: { components: ["zoom"] }
+        });
+
+        view.ui.add(new Home({ view }), "top-left");
+        view.ui.add(new Compass({ view }), "top-left");
+        view.ui.add(new ScaleBar({ view, unit: "metric" }), "bottom-left");
+
+        const legendExpand = new Expand({
+          view,
+          content: new Legend({ view }),
+          expandTooltip: "Map Legend",
+          expanded: false
+        });
+        view.ui.add(legendExpand, "top-right");
+
+        appState.mapView = view;
+        await view.when();
+        updateMapSelectionGraphics();
+      } catch (mapErr) {
+        console.warn("WebMap load warning:", mapErr);
+      } finally {
+        clearTimeout(mapFailsafe);
+        hideMapOverlay();
+      }
+    }
+
+    function updateMapSelectionGraphics() {
+      if (!appState.highlightLayer) return;
+      appState.highlightLayer.removeAll();
+
+      const graphics = [];
+      Object.entries(BRANCH_CONFIG).forEach(([branchKey, cfg]) => {
+        if (!appState.selectedBranches.has(branchKey)) return;
+
+        [cfg.inletId, cfg.houseId, cfg.pipeId].forEach(devId => {
+          const dev = appState.latestDevices[devId];
+          if (!dev) return;
+
+          const geom = dev.geometry || (
+            dev.lng != null && dev.lat != null
+              ? { type: "point", longitude: Number(dev.lng), latitude: Number(dev.lat) }
+              : null
+          );
+          if (!geom) return;
+
+          const isWarn = String(dev.leak_status || "").toUpperCase() === "WARNING";
+          graphics.push(new Graphic({
+            geometry: geom,
+            symbol: {
+              type: "simple-marker",
+              style: "circle",
+              size: 14,
+              color: isWarn ? [220, 38, 38, 0.35] : [0, 187, 215, 0.35],
+              outline: {
+                color: isWarn ? [220, 38, 38, 1] : [0, 128, 134, 1],
+                width: 2.5
+              }
+            },
+            attributes: {
+              device_id: dev.device_id,
+              name: dev.name,
+              branch: dev.branch,
+              sensor_role: dev.sensor_role,
+              flow_lpm: dev.flow_lpm
+            }
+          }));
+        });
+      });
+
+      appState.highlightLayer.addMany(graphics);
+    }
+
+    // =========================================================================
+    // 5. OFFLINE / SANDBOX PREVIEW FALLBACK
+    // =========================================================================
+    function activateOfflineFallback(reason = "Preview mode (Enterprise Portal unreachable)") {
+      appState.isOfflineFallback = true;
+      hideAuthOverlay();
+      hideMapOverlay();
+
+      const authDot = document.getElementById("hdr-auth-dot");
+      const authUser = document.getElementById("hdr-auth-user");
+      const authSub = document.getElementById("hdr-auth-sub");
+      const pollBadge = document.getElementById("hdr-poll-badge");
+      const pill = document.getElementById("conn-status-pill");
+
+      if (authDot) {
+        authDot.classList.remove("bg-[#00bbd7]");
+        authDot.classList.add("bg-[#f59e0b]");
+      }
+      if (authUser) authUser.textContent = "Preview Telemetry";
+      if (authSub) authSub.textContent = "Offline / Sandbox Mode";
+      if (pollBadge) {
+        pollBadge.textContent = "PREVIEW MODE";
+        pollBadge.className = "hidden sm:inline-flex items-center px-2 py-1 rounded-md text-[10px] font-sora font-bold tracking-wider uppercase bg-[#f59e0b]/25 text-[#fde68a] border border-[#f59e0b]/60";
+      }
+      if (pill) pill.textContent = reason;
+
+      const nowMs = Date.now();
+      appState.latestEventMs = nowMs;
+      appState.latestDevices = {
+        "WU-RES-001": { device_id: "WU-RES-001", name: "Flow Sensor Cabang A", branch: "Branch A", sensor_role: "Inlet", flow_lpm: 652.03, status: 1, device_state: "NORMAL", leak_status: "NORMAL", event_time: nowMs, lat: 32.40506, lng: -117.0791 },
+        "WU-RES-004": { device_id: "WU-RES-004", name: "Flow Sensor Rumah A", branch: "Branch A", sensor_role: "Customer", flow_lpm: 326.86, status: 1, device_state: "NORMAL", leak_status: "NORMAL", event_time: nowMs, lat: 32.40434, lng: -117.0786 },
+        "WU-RES-007": { device_id: "WU-RES-007", name: "Flow Sensor Reservoir A", branch: "Branch A", sensor_role: "Reservoir Return", flow_lpm: 323.34, status: 1, device_state: "NORMAL", leak_status: "NORMAL", event_time: nowMs, lat: 32.40388, lng: -117.0785 },
+        "WU-RES-002": { device_id: "WU-RES-002", name: "Flow Sensor Cabang B", branch: "Branch B", sensor_role: "Inlet", flow_lpm: 651.57, status: 1, device_state: "NORMAL", leak_status: "WARNING", event_time: nowMs, lat: 32.40522, lng: -117.0800 },
+        "WU-RES-005": { device_id: "WU-RES-005", name: "Flow Sensor Rumah B", branch: "Branch B", sensor_role: "Customer", flow_lpm: 260.58, status: 1, device_state: "NORMAL", leak_status: "WARNING", event_time: nowMs, lat: 32.40447, lng: -117.0797 },
+        "WU-RES-008": { device_id: "WU-RES-008", name: "Flow Sensor Reservoir B", branch: "Branch B", sensor_role: "Reservoir Return", flow_lpm: 262.54, status: 1, device_state: "NORMAL", leak_status: "WARNING", event_time: nowMs, lat: 32.40365, lng: -117.0792 },
+        "WU-VLV-011": { device_id: "WU-VLV-011", name: "Keran Bocor", branch: "Branch B", sensor_role: "Leak Valve", flow_lpm: 0, status: 1, device_state: "LEAK", leak_status: "CRITICAL_LEAK", event_time: nowMs, lat: 32.40485, lng: -117.0798 },
+        "WU-RES-003": { device_id: "WU-RES-003", name: "Flow Sensor Cabang C", branch: "Branch C", sensor_role: "Inlet", flow_lpm: 634.65, status: 1, device_state: "NORMAL", leak_status: "NORMAL", event_time: nowMs, lat: 32.40510, lng: -117.0807 },
+        "WU-RES-006": { device_id: "WU-RES-006", name: "Flow Sensor Rumah C", branch: "Branch C", sensor_role: "Customer", flow_lpm: 316.06, status: 1, device_state: "NORMAL", leak_status: "NORMAL", event_time: nowMs, lat: 32.40399, lng: -117.0800 },
+        "WU-RES-009": { device_id: "WU-RES-009", name: "Flow Sensor Reservoir C", branch: "Branch C", sensor_role: "Reservoir Return", flow_lpm: 319.36, status: 1, device_state: "NORMAL", leak_status: "NORMAL", event_time: nowMs, lat: 32.40343, lng: -117.0798 },
+        "WU-RES-010": { device_id: "WU-RES-010", name: "Tank Level Sensor", branch: "Main System", sensor_role: "Tank Level", flow_value: 130037.1, unit: "L", flow_lpm: 0, status: 1, device_state: "WARNING", leak_status: "NORMAL", event_time: nowMs, lat: 32.40417, lng: -117.0780 }
+      };
+
+      const syntheticFeatures = [];
+      const slotSizeMs = 10000;
+      const endBucketMs = Math.floor(nowMs / slotSizeMs) * slotSizeMs;
+      for (let s = 0; s < 180; s++) {
+        const tMs = endBucketMs - (179 - s) * slotSizeMs;
+        const leakOn = s >= 120;
+        const jitter = Math.sin(s * 0.25) * 2.4;
+
+        syntheticFeatures.push(
+          { attributes: { branch: "Branch A", sensor_role: "Inlet", flow_lpm: 652 + jitter, leak_status: "NORMAL", event_time: tMs } },
+          { attributes: { branch: "Branch A", sensor_role: "Customer", flow_lpm: 327 + jitter * 0.5, leak_status: "NORMAL", event_time: tMs } },
+          { attributes: { branch: "Branch A", sensor_role: "Reservoir Return", flow_lpm: 324 + jitter * 0.5, leak_status: "NORMAL", event_time: tMs } },
+          { attributes: { branch: "Branch B", sensor_role: "Inlet", flow_lpm: 651 + jitter, leak_status: leakOn ? "WARNING" : "NORMAL", event_time: tMs } },
+          { attributes: { branch: "Branch B", sensor_role: "Customer", flow_lpm: (leakOn ? 260.5 : 325.5) + jitter * 0.5, leak_status: leakOn ? "WARNING" : "NORMAL", event_time: tMs } },
+          { attributes: { branch: "Branch B", sensor_role: "Reservoir Return", flow_lpm: (leakOn ? 262.5 : 326.0) + jitter * 0.5, leak_status: leakOn ? "WARNING" : "NORMAL", event_time: tMs } },
+          { attributes: { branch: "Branch C", sensor_role: "Inlet", flow_lpm: 635 + jitter, leak_status: "NORMAL", event_time: tMs } },
+          { attributes: { branch: "Branch C", sensor_role: "Customer", flow_lpm: 316 + jitter * 0.5, leak_status: "NORMAL", event_time: tMs } },
+          { attributes: { branch: "Branch C", sensor_role: "Reservoir Return", flow_lpm: 319 + jitter * 0.5, leak_status: "NORMAL", event_time: tMs } }
+        );
+      }
+
+      appState.raw30MinFeatures = syntheticFeatures;
+      rebuildChartBucketsFromSelection();
+      renderAllUI();
+    }
+
+    // =========================================================================
+    // 6. ENTERPRISE SSO AUTHENTICATION HANDLER
+    // =========================================================================
+    async function handleSignedIn(credential) {
+      appState.isAuthenticated = true;
+      appState.isOfflineFallback = false;
+
+      const authDot = document.getElementById("hdr-auth-dot");
+      const authUser = document.getElementById("hdr-auth-user");
+      const authSub = document.getElementById("hdr-auth-sub");
+
+      if (authDot) {
+        authDot.classList.remove("bg-[#f59e0b]");
+        authDot.classList.add("bg-[#00a52c]");
+      }
+      if (authUser) authUser.textContent = credential.userId || "ArcGIS Enterprise User";
+      if (authSub) authSub.textContent = "SSO Session Active";
+
+      appState.telemetryLayer = new FeatureLayer({
+        url: FEATURE_SERVICE_URL
+      });
+
+      initMap();
+      await fetchLiveTelemetry();
+    }
+
     async function authenticateEnterprise() {
       // 3.5-second failsafe timer if returning from OAuth redirect or active session so overlay never gets stuck
       const hasAuthCallback = window.location.hash.includes("access_token") || window.location.search.includes("code=");
