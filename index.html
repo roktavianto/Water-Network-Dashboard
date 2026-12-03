@@ -276,9 +276,9 @@
         <div class="flex items-center gap-1.5">
           <span class="text-slate-600">Last sync:</span>
           <span id="strip-last-sync" class="font-sora font-semibold text-[#001d1e] tabular-nums">--:--:--</span>
-          <span class="text-slate-500 hidden lg:inline">&bull; Sync target: <strong class="text-[#001d1e]">5 s</strong></span>
+          <span class="text-slate-500 hidden lg:inline">&bull; Sync target: <strong class="text-[#001d1e]">3 s</strong></span>
           <span id="strip-countdown" class="px-1.5 py-0.2 rounded bg-[#f2f7f8] border border-[#d5e3e5] text-[11px] font-semibold text-[#008086] tabular-nums">
-            5s
+            3s
           </span>
         </div>
       </div>
@@ -438,11 +438,19 @@
     <!-- ROW 3: FULL-WIDTH FLOW HISTORY • LAST 30 MIN WITH MULTI-BRANCH SELECTOR -->
     <section class="op-card w-full min-h-0">
       <div class="op-card-header flex-wrap">
-        <div class="flex items-center gap-2">
-          <calcite-icon icon="graph-time-series" scale="s" style="color: var(--brand-horizon-blue);"></calcite-icon>
-          <h2 class="font-sora text-xs font-bold tracking-wider uppercase">
-            FLOW HISTORY &bull; LAST 30 MIN
-          </h2>
+        <div class="flex items-center gap-2.5 flex-wrap">
+          <div class="flex items-center gap-2">
+            <calcite-icon icon="graph-time-series" scale="s" style="color: var(--brand-horizon-blue);"></calcite-icon>
+            <h2 class="font-sora text-xs font-bold tracking-wider uppercase">
+              FLOW HISTORY &bull; LAST 30 MIN
+            </h2>
+          </div>
+          <span id="chart-latency-badge" class="px-2 py-0.5 rounded text-[10px] font-sora font-semibold bg-white/10 text-[#8bf2ff] border border-[#8bf2ff]/30 tabular-nums">
+            Live Window &bull; --
+          </span>
+          <button type="button" id="btn-window-mode" class="px-2 py-0.5 rounded text-[10px] font-sora font-semibold bg-[#008086]/40 hover:bg-[#008086] text-white border border-[#8bf2ff]/40 cursor-pointer transition-colors" title="Switch between live wall-clock [now - 30m, now] and latest stored 30-min burst">
+            Window: Live Now
+          </button>
         </div>
 
         <!-- Multi-Select Branch Filter Pills (All Branches, Single, or Multiple) -->
@@ -622,7 +630,8 @@
       isAuthenticated: false,
       isOfflineFallback: false,
       selectedBranches: new Set(["Branch A", "Branch B", "Branch C"]),
-      countdown: 5,
+      windowMode: "LIVE", // "LIVE" ([now - 30m, now]) or "BURST" ([latestEvent - 30m, latestEvent])
+      countdown: 3,
       latestDevices: {},
       latestEventMs: null,
       raw30MinFeatures: [],
@@ -634,189 +643,13 @@
       telemetryLayer: null,
       isFetching: false
     };
-
-    // =========================================================================
-    // 3. FORMATTING & MATH UTILITIES
-    // =========================================================================
-    function round2(num) {
-      return Math.round((Number(num) + Number.EPSILON) * 100) / 100;
-    }
-
-    function fmtNum(val, dec = 2) {
-      if (val === null || val === undefined || isNaN(val)) return "--";
-      return Number(val).toLocaleString("en-US", {
-        minimumFractionDigits: dec,
-        maximumFractionDigits: dec
-      });
-    }
-
-    function fmtTime(epochMs) {
-      if (!epochMs) return "--:--:--";
-      return new Date(epochMs).toTimeString().slice(0, 8);
-    }
-
-    function fmtDate(epochMs) {
-      if (!epochMs) return "Dec 03, 2026";
-      return new Date(epochMs).toLocaleDateString("en-US", {
-        month: "short",
-        day: "2-digit",
-        year: "numeric"
-      });
-    }
-
-    function toSqlTimestamp(epochMs) {
-      const d = new Date(epochMs);
-      const pad = n => String(n).padStart(2, "0");
-      return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())} ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}:${pad(d.getUTCSeconds())}`;
-    }
-
-    function computeBranchMetrics(branchKey, devicesMap) {
-      const cfg = BRANCH_CONFIG[branchKey];
-      const fInlet = devicesMap[cfg.inletId];
-      const fHouse = devicesMap[cfg.houseId];
-      const fPipe  = devicesMap[cfg.pipeId];
-      const fLeak  = cfg.leakValveId ? devicesMap[cfg.leakValveId] : null;
-
-      const hasData = Boolean(fInlet || fHouse || fPipe);
-      const inlet   = fInlet ? Number(fInlet.flow_lpm || 0) : 0;
-      const house   = fHouse ? Number(fHouse.flow_lpm || 0) : 0;
-      const pipeEnd = fPipe  ? Number(fPipe.flow_lpm  || 0) : 0;
-
-      const residual = round2(inlet - (house + pipeEnd));
-      const lossPct  = inlet > 0 ? round2((residual / inlet) * 100) : 0;
-
-      const leakActive = Boolean(
-        fLeak && (
-          String(fLeak.device_state).toUpperCase() === "LEAK" ||
-          String(fLeak.leak_status).toUpperCase() === "CRITICAL_LEAK"
-        )
-      );
-
-      const warnActive = Boolean(
-        (fInlet && String(fInlet.leak_status).toUpperCase() === "WARNING") ||
-        (fHouse && String(fHouse.leak_status).toUpperCase() === "WARNING") ||
-        (fPipe  && String(fPipe.leak_status).toUpperCase() === "WARNING")
-      );
-
-      const isDeviation = hasData && (leakActive || warnActive || Math.abs(lossPct) > 1.0);
-
-      return {
-        branchKey,
-        shortTitle: cfg.shortTitle,
-        hasData,
-        inlet,
-        house,
-        pipeEnd,
-        residual,
-        lossPct,
-        leakActive,
-        isDeviation
-      };
-    }
-
-    // =========================================================================
-    // 4. GRACEFUL OFFLINE FALLBACK DATA (IF ENTERPRISE PORTAL IS UNREACHABLE)
-    // =========================================================================
-    function activateOfflineFallback(reasonMsg) {
-      appState.isOfflineFallback = true;
-      const nowMs = Date.now();
-      appState.latestEventMs = nowMs;
-
-      document.getElementById("hdr-auth-dot").className = "w-2 h-2 rounded-full bg-[#f59e0b]";
-      document.getElementById("hdr-auth-user").textContent = "Preview Telemetry Mode";
-      document.getElementById("hdr-auth-sub").textContent = "Portal unreachable in sandbox";
-      document.getElementById("conn-status-pill").textContent = "Cached Telemetry • 10 devices";
-
-      document.getElementById("map-loader").classList.add("hidden");
-      document.getElementById("map-overlay-title").textContent = "ArcGIS Enterprise Portal Unreachable";
-      document.getElementById("map-overlay-sub").textContent =
-        reasonMsg || "Host on localhost or github.io with registered Redirect URI to stream live WebMap & FeatureServer.";
-
-      appState.latestDevices = {
-        "WU-RES-001": { device_id: "WU-RES-001", branch: "Branch A", sensor_role: "Inlet", flow_lpm: 650.40, status: 1, device_state: "NORMAL", leak_status: "NORMAL", event_time: nowMs, lng: -117.0815, lat: 32.4012 },
-        "WU-RES-004": { device_id: "WU-RES-004", branch: "Branch A", sensor_role: "Customer", flow_lpm: 228.10, status: 1, device_state: "NORMAL", leak_status: "NORMAL", event_time: nowMs, lng: -117.0815, lat: 32.4006 },
-        "WU-RES-007": { device_id: "WU-RES-007", branch: "Branch A", sensor_role: "Reservoir Return", flow_lpm: 422.30, status: 1, device_state: "NORMAL", leak_status: "NORMAL", event_time: nowMs, lng: -117.0815, lat: 32.4001 },
-
-        "WU-RES-002": { device_id: "WU-RES-002", branch: "Branch B", sensor_role: "Inlet", flow_lpm: 651.80, status: 1, device_state: "NORMAL", leak_status: "WARNING", event_time: nowMs, lng: -117.0804, lat: 32.4012 },
-        "WU-RES-005": { device_id: "WU-RES-005", branch: "Branch B", sensor_role: "Customer", flow_lpm: 226.40, status: 1, device_state: "NORMAL", leak_status: "WARNING", event_time: nowMs, lng: -117.0804, lat: 32.4006 },
-        "WU-RES-008": { device_id: "WU-RES-008", branch: "Branch B", sensor_role: "Reservoir Return", flow_lpm: 296.95, status: 1, device_state: "NORMAL", leak_status: "WARNING", event_time: nowMs, lng: -117.0804, lat: 32.4001 },
-        "WU-VLV-011": { device_id: "WU-VLV-011", branch: "Branch B", sensor_role: "Leak Valve", flow_lpm: 0, status: 1, device_state: "LEAK", leak_status: "CRITICAL_LEAK", event_time: nowMs, lng: -117.0804, lat: 32.4009 },
-
-        "WU-RES-003": { device_id: "WU-RES-003", branch: "Branch C", sensor_role: "Inlet", flow_lpm: 649.90, status: 1, device_state: "NORMAL", leak_status: "NORMAL", event_time: nowMs, lng: -117.0793, lat: 32.4012 },
-        "WU-RES-006": { device_id: "WU-RES-006", branch: "Branch C", sensor_role: "Customer", flow_lpm: 227.50, status: 1, device_state: "NORMAL", leak_status: "NORMAL", event_time: nowMs, lng: -117.0793, lat: 32.4006 },
-        "WU-RES-009": { device_id: "WU-RES-009", branch: "Branch C", sensor_role: "Reservoir Return", flow_lpm: 422.40, status: 1, device_state: "NORMAL", leak_status: "NORMAL", event_time: nowMs, lng: -117.0793, lat: 32.4001 },
-
-        "WU-RES-010": { device_id: "WU-RES-010", branch: "Main System", sensor_role: "Tank Level", flow_lpm: 0, flow_value: 130037.10, unit: "L", status: 1, device_state: "WARNING", leak_status: "NORMAL", event_time: nowMs, lng: -117.0800, lat: 32.4000 }
-      };
-
-      // Generate 120 15-second buckets (30 minutes)
-      const rawFeats = [];
-      for (let i = 0; i < 120; i++) {
-        const tMs = nowMs - (119 - i) * 15000;
-        const leakActive = i >= 68;
-        const jitter = Math.sin(i * 0.35) * 1.4;
-
-        // Branch A
-        rawFeats.push({ attributes: { branch: "Branch A", sensor_role: "Inlet", flow_lpm: 650.4 + jitter, leak_status: "NORMAL", event_time: tMs } });
-        rawFeats.push({ attributes: { branch: "Branch A", sensor_role: "Customer", flow_lpm: 228.1 + jitter * 0.4, leak_status: "NORMAL", event_time: tMs } });
-        rawFeats.push({ attributes: { branch: "Branch A", sensor_role: "Reservoir Return", flow_lpm: 422.3 + jitter * 0.6, leak_status: "NORMAL", event_time: tMs } });
-
-        // Branch B
-        const bRet = leakActive ? 296.95 + jitter * 0.5 : 425.40 + jitter * 0.6;
-        rawFeats.push({ attributes: { branch: "Branch B", sensor_role: "Inlet", flow_lpm: 651.8 + jitter, leak_status: leakActive ? "WARNING" : "NORMAL", event_time: tMs } });
-        rawFeats.push({ attributes: { branch: "Branch B", sensor_role: "Customer", flow_lpm: 226.4 + jitter * 0.4, leak_status: leakActive ? "WARNING" : "NORMAL", event_time: tMs } });
-        rawFeats.push({ attributes: { branch: "Branch B", sensor_role: "Reservoir Return", flow_lpm: bRet, leak_status: leakActive ? "WARNING" : "NORMAL", event_time: tMs } });
-
-        // Branch C
-        rawFeats.push({ attributes: { branch: "Branch C", sensor_role: "Inlet", flow_lpm: 649.9 + jitter, leak_status: "NORMAL", event_time: tMs } });
-        rawFeats.push({ attributes: { branch: "Branch C", sensor_role: "Customer", flow_lpm: 227.5 + jitter * 0.4, leak_status: "NORMAL", event_time: tMs } });
-        rawFeats.push({ attributes: { branch: "Branch C", sensor_role: "Reservoir Return", flow_lpm: 422.4 + jitter * 0.6, leak_status: "NORMAL", event_time: tMs } });
-      }
-
-      appState.raw30MinFeatures = rawFeats;
-      rebuildChartBucketsFromSelection();
-      renderAllUI();
-    }
-
-    // =========================================================================
-    // 5. ARCGIS ENTERPRISE OAUTH 2.0 + SSO AUTHENTICATION
-    // =========================================================================
-    async function handleSignedIn(credential) {
-      hideAuthOverlay();
-      appState.isAuthenticated = true;
-      appState.isOfflineFallback = false;
-
-      const userId = credential?.userId || "Enterprise SSO User";
-      document.getElementById("hdr-auth-dot").className = "w-2 h-2 rounded-full bg-[#00a52c]";
-      document.getElementById("hdr-auth-user").textContent = userId;
-      document.getElementById("hdr-auth-sub").textContent = "SSO Session Active";
-
-      const pollBadge = document.getElementById("hdr-poll-badge");
-      pollBadge.textContent = "CONNECTED • STANDBY";
-      pollBadge.className = "hidden sm:inline-flex items-center px-2 py-1 rounded-md text-[10px] font-sora font-bold tracking-wider uppercase bg-[#008086]/30 text-[#8bf2ff] border border-[#8bf2ff]/40";
-      document.getElementById("conn-status-pill").textContent = "Connected • Standby";
-
-      // Load Portal profile asynchronously without blocking dashboard UI
-      try {
-        const portal = new Portal({ url: PORTAL_URL, authMode: "immediate" });
-        portal.load().then(() => {
-          if (portal.user) {
-            document.getElementById("hdr-auth-user").textContent = portal.user.fullName || portal.user.username || userId;
-            document.getElementById("hdr-auth-sub").textContent = `@${portal.user.username || userId} • SSO Active`;
-          }
-        }).catch(() => {});
-      } catch {}
-
-      initializeWebMapAndLayer();
-      fetchLiveTelemetry();
-    }
-
+// ... existing code ... -->
     async function authenticateEnterprise() {
-      // 4-second failsafe timer if returning from OAuth redirect or active session so overlay never gets stuck
+      // 3.5-second failsafe timer if returning from OAuth redirect or active session so overlay never gets stuck
       const hasAuthCallback = window.location.hash.includes("access_token") || window.location.search.includes("code=");
       const failsafeTimer = setTimeout(() => {
         hideAuthOverlay();
-      }, hasAuthCallback ? 2500 : 4000);
+      }, hasAuthCallback ? 2200 : 3500);
 
       let credential = null;
       try {
@@ -840,114 +673,29 @@
     }
 
     // =========================================================================
-    // 6. WEBMAP & FEATURELAYER INITIALIZATION
+    // 7. LIVE FEATURESERVER QUERIES (CURRENT STATE + PAGINATED 30-MIN HISTORY)
     // =========================================================================
-    function initializeWebMapAndLayer() {
-      if (appState.mapView) return;
+    async function queryAllPages(baseQuery, maxRows = 18000) {
+      let allFeatures = [];
+      let start = 0;
+      const pageSize = 2000;
 
-      // Guarantee map overlay dismisses within 4s even if a sublayer is slow
-      const mapOverlayTimer = setTimeout(() => {
-        hideMapOverlay();
-      }, 4000);
-
-      const webmap = new WebMap({
-        portalItem: {
-          id: WEBMAP_ID,
-          portal: { url: PORTAL_URL }
+      while (allFeatures.length < maxRows) {
+        const q = baseQuery.clone();
+        q.start = start;
+        q.num = pageSize;
+        q.cacheHint = false;
+        const res = await appState.telemetryLayer.queryFeatures(q);
+        const batch = res.features || [];
+        allFeatures = allFeatures.concat(batch);
+        if (!res.exceededTransferLimit || batch.length < pageSize) {
+          break;
         }
-      });
-
-      const highlightLayer = new GraphicsLayer({ title: "Selected Branch Telemetry" });
-      appState.highlightLayer = highlightLayer;
-
-      const view = new MapView({
-        container: "viewDiv",
-        map: webmap,
-        ui: { components: ["zoom"] },
-        popup: {
-          dockEnabled: true,
-          dockOptions: { buttonEnabled: false, breakpoint: false }
-        }
-      });
-      appState.mapView = view;
-
-      view.ui.add(new Home({ view }), "top-left");
-      view.ui.add(new Compass({ view }), "top-left");
-      view.ui.add(new ScaleBar({ view, unit: "metric" }), "bottom-left");
-
-      const legendExpand = new Expand({
-        view,
-        content: new Legend({ view }),
-        expandIcon: "legend",
-        expandTooltip: "Map Legend",
-        expanded: false
-      });
-      view.ui.add(legendExpand, "top-right");
-
-      view.when(() => {
-        clearTimeout(mapOverlayTimer);
-        hideMapOverlay();
-        webmap.add(highlightLayer);
-        updateMapSelectionGraphics();
-      }).catch(err => {
-        clearTimeout(mapOverlayTimer);
-        console.warn("WebMap load warning:", err);
-        hideMapOverlay();
-      });
-
-      view.on("click", event => {
-        view.hitTest(event).then(response => {
-          const hit = response.results.find(r => r.graphic?.attributes?.branch);
-          if (hit && BRANCH_CONFIG[hit.graphic.attributes.branch]) {
-            toggleBranchSelection(hit.graphic.attributes.branch);
-          }
-        });
-      });
-
-      appState.telemetryLayer = new FeatureLayer({
-        url: FEATURE_SERVICE_URL,
-        outFields: ["*"]
-      });
+        start += batch.length;
+      }
+      return allFeatures;
     }
 
-    function updateMapSelectionGraphics() {
-      if (!appState.highlightLayer || !appState.latestDevices) return;
-      appState.highlightLayer.removeAll();
-
-      appState.selectedBranches.forEach(branchKey => {
-        const cfg = BRANCH_CONFIG[branchKey];
-        if (!cfg) return;
-        const ids = [cfg.inletId, cfg.houseId, cfg.pipeId];
-        if (cfg.leakValveId) ids.push(cfg.leakValveId);
-
-        ids.forEach(id => {
-          const dev = appState.latestDevices[id];
-          if (!dev) return;
-          const lon = dev.geometry ? dev.geometry.longitude : Number(dev.lng);
-          const lat = dev.geometry ? dev.geometry.latitude : Number(dev.lat);
-          if (!lon || !lat || isNaN(lon) || isNaN(lat)) return;
-
-          const isLeak = id === cfg.leakValveId && (dev.device_state === "LEAK" || dev.leak_status === "CRITICAL_LEAK");
-          const ringColor = isLeak ? [220, 38, 38, 0.95] : [0, 187, 215, 0.95];
-          const fillColor = isLeak ? [220, 38, 38, 0.25] : [139, 242, 255, 0.22];
-
-          appState.highlightLayer.add(new Graphic({
-            geometry: { type: "point", longitude: lon, latitude: lat },
-            symbol: {
-              type: "simple-marker",
-              style: isLeak ? "diamond" : "circle",
-              size: isLeak ? 20 : 18,
-              color: fillColor,
-              outline: { color: ringColor, width: 2.2 }
-            }
-          }));
-        });
-      });
-    }
-
-    // =========================================================================
-    // 7. LIVE FEATURESERVER QUERIES (CURRENT STATE + 30-MIN HISTORY)
-    // =========================================================================
     async function fetchLiveTelemetry() {
       if (!appState.telemetryLayer || appState.isFetching) return;
       appState.isFetching = true;
@@ -961,6 +709,7 @@
         latestQuery.num = 250;
         latestQuery.outFields = ["*"];
         latestQuery.returnGeometry = true;
+        latestQuery.cacheHint = false;
 
         const tankQuery = appState.telemetryLayer.createQuery();
         tankQuery.where = "device_id = 'WU-RES-010'";
@@ -968,6 +717,7 @@
         tankQuery.num = 1;
         tankQuery.outFields = ["*"];
         tankQuery.returnGeometry = true;
+        tankQuery.cacheHint = false;
 
         const [latestRes, tankRes] = await Promise.all([
           appState.telemetryLayer.queryFeatures(latestQuery),
@@ -996,27 +746,20 @@
         appState.latestDevices = devicesMap;
         appState.latestEventMs = maxEventMs || Date.now();
 
-        // Fetch Last 30 Minutes in three parallel 10-minute slices to avoid maxRecordCount truncation
-        const tEnd = appState.latestEventMs;
-        const sliceMs = 10 * 60 * 1000;
-        const windows = [
-          [tEnd - 3 * sliceMs, tEnd - 2 * sliceMs],
-          [tEnd - 2 * sliceMs, tEnd - 1 * sliceMs],
-          [tEnd - 1 * sliceMs, tEnd + 5000]
-        ];
+        // Anchor 30-min query window to live wall-clock [now - 30m, now] or latest stored burst
+        const nowMs = Date.now();
+        const anchorEndMs = appState.windowMode === "BURST" && maxEventMs > 0 ? maxEventMs : nowMs;
+        const startMs = anchorEndMs - 30 * 60 * 1000;
 
-        const histPromises = windows.map(([startMs, endMs]) => {
-          const q = appState.telemetryLayer.createQuery();
-          q.where = `sensor_role IN ('Inlet', 'Customer', 'Reservoir Return') AND event_time >= TIMESTAMP '${toSqlTimestamp(startMs)}' AND event_time <= TIMESTAMP '${toSqlTimestamp(endMs)}'`;
-          q.orderByFields = ["event_time ASC"];
-          q.num = 2000;
-          q.outFields = ["device_id", "branch", "sensor_role", "flow_lpm", "leak_status", "event_time"];
-          q.returnGeometry = false;
-          return appState.telemetryLayer.queryFeatures(q);
-        });
+        const histQuery = appState.telemetryLayer.createQuery();
+        histQuery.where = `sensor_role IN ('Inlet', 'Customer', 'Reservoir Return') AND event_time >= TIMESTAMP '${toSqlTimestamp(startMs)}' AND event_time <= TIMESTAMP '${toSqlTimestamp(anchorEndMs + 10000)}'`;
+        histQuery.orderByFields = ["event_time DESC"];
+        histQuery.outFields = ["device_id", "branch", "sensor_role", "flow_lpm", "leak_status", "event_time"];
+        histQuery.returnGeometry = false;
 
-        const histSlices = await Promise.all(histPromises);
-        appState.raw30MinFeatures = histSlices.flatMap(res => res.features);
+        // Paginate newest-first so current-time readings arrive first without maxRecordCount cutoff
+        const descFeatures = await queryAllPages(histQuery, 18000);
+        appState.raw30MinFeatures = descFeatures.reverse();
 
         rebuildChartBucketsFromSelection();
         updateMapSelectionGraphics();
@@ -1026,7 +769,7 @@
         const pollBadge = document.getElementById("hdr-poll-badge");
         if (deviceCount > 0) {
           pill.textContent = `Live • ${deviceCount} devices`;
-          pollBadge.textContent = "LIVE • 5s";
+          pollBadge.textContent = "LIVE • 3s";
           pollBadge.className = "hidden sm:inline-flex items-center px-2 py-1 rounded-md text-[10px] font-sora font-bold tracking-wider uppercase bg-[#00a52c] text-white border border-[#00a52c]";
         } else {
           pill.textContent = "Connected • Standby (0 rows)";
@@ -1049,6 +792,28 @@
       const bucketMap = {};
       let firstLeakLabel = null;
 
+      const nowMs = Date.now();
+      const anchorEndMs = (appState.windowMode === "BURST" && appState.latestEventMs)
+        ? appState.latestEventMs
+        : nowMs;
+
+      // 180 aligned 10-second slots ending strictly at floor(anchorEndMs, 10s)
+      const slotSizeMs = 10000;
+      const totalSlots = 180;
+      const endBucketMs = Math.floor(anchorEndMs / slotSizeMs) * slotSizeMs;
+      const startBucketMs = endBucketMs - (totalSlots - 1) * slotSizeMs;
+
+      for (let s = 0; s < totalSlots; s++) {
+        const bMs = startBucketMs + s * slotSizeMs;
+        bucketMap[bMs] = {
+          ms: bMs,
+          t: fmtTime(bMs),
+          byBranch: {},
+          warn: false,
+          hasObs: false
+        };
+      }
+
       appState.raw30MinFeatures.forEach(feat => {
         const a = feat.attributes;
         if (!selected.has(a.branch)) return;
@@ -1056,46 +821,41 @@
         const tMs = Number(a.event_time || 0);
         if (!tMs) return;
 
-        // 15-second bucket alignment (120 points over 30 minutes)
-        const bucketMs = Math.floor(tMs / 15000) * 15000;
-        const label = fmtTime(bucketMs);
+        const bMs = Math.floor(tMs / slotSizeMs) * slotSizeMs;
+        if (!bucketMap[bMs]) return;
 
-        if (!bucketMap[bucketMs]) {
-          bucketMap[bucketMs] = {
-            ms: bucketMs,
-            t: label,
-            byBranch: {},
-            warn: false
-          };
-        }
-
-        if (!bucketMap[bucketMs].byBranch[a.branch]) {
-          bucketMap[bucketMs].byBranch[a.branch] = { i: null, h: null, p: null };
+        bucketMap[bMs].hasObs = true;
+        if (!bucketMap[bMs].byBranch[a.branch]) {
+          bucketMap[bMs].byBranch[a.branch] = { i: null, h: null, p: null };
         }
 
         const role = String(a.sensor_role || "").toLowerCase();
         const val = Number(a.flow_lpm || 0);
-        if (role === "inlet") bucketMap[bucketMs].byBranch[a.branch].i = val;
-        else if (role === "customer") bucketMap[bucketMs].byBranch[a.branch].h = val;
-        else if (role === "reservoir return") bucketMap[bucketMs].byBranch[a.branch].p = val;
+        if (role === "inlet") bucketMap[bMs].byBranch[a.branch].i = val;
+        else if (role === "customer") bucketMap[bMs].byBranch[a.branch].h = val;
+        else if (role === "reservoir return") bucketMap[bMs].byBranch[a.branch].p = val;
 
         if (String(a.leak_status || "").toUpperCase() === "WARNING") {
-          bucketMap[bucketMs].warn = true;
+          bucketMap[bMs].warn = true;
         }
       });
 
-      const sortedKeys = Object.keys(bucketMap).map(Number).sort((a, b) => a - b);
       const lastBranchVals = {
-        "Branch A": { i: 0, h: 0, p: 0 },
-        "Branch B": { i: 0, h: 0, p: 0 },
-        "Branch C": { i: 0, h: 0, p: 0 }
+        "Branch A": { i: null, h: null, p: null },
+        "Branch B": { i: null, h: null, p: null },
+        "Branch C": { i: null, h: null, p: null }
       };
 
       const buckets = [];
+      let lastObsSlotIdx = -1;
 
-      sortedKeys.forEach(k => {
-        const b = bucketMap[k];
+      for (let s = 0; s < totalSlots; s++) {
+        const bMs = startBucketMs + s * slotSizeMs;
+        const b = bucketMap[bMs];
+        if (b.hasObs) lastObsSlotIdx = s;
+
         let sumI = 0, sumH = 0, sumP = 0;
+        let anyObservedYet = false;
 
         selected.forEach(bKey => {
           const obs = b.byBranch[bKey];
@@ -1104,28 +864,63 @@
             if (obs.h !== null) lastBranchVals[bKey].h = obs.h;
             if (obs.p !== null) lastBranchVals[bKey].p = obs.p;
           }
-          sumI += lastBranchVals[bKey].i;
-          sumH += lastBranchVals[bKey].h;
-          sumP += lastBranchVals[bKey].p;
+          if (lastBranchVals[bKey].i !== null) {
+            anyObservedYet = true;
+            sumI += lastBranchVals[bKey].i;
+            sumH += lastBranchVals[bKey].h || 0;
+            sumP += lastBranchVals[bKey].p || 0;
+          }
         });
 
-        if (sumI > 0) {
-          const res = round2(sumI - (sumH + sumP));
-          if (!firstLeakLabel && (b.warn || Math.abs(res) > 15)) {
-            firstLeakLabel = b.t;
-          }
-          buckets.push({
-            t: b.t,
-            i: round2(sumI),
-            h: round2(sumH),
-            p: round2(sumP),
-            r: res
-          });
+        const isTrailingGap = lastObsSlotIdx >= 0 && s > lastObsSlotIdx + 1;
+        const hasValues = anyObservedYet && sumI > 0 && !isTrailingGap;
+        const res = hasValues ? round2(sumI - (sumH + sumP)) : null;
+
+        if (hasValues && !firstLeakLabel && (b.warn || Math.abs(res) > 15)) {
+          firstLeakLabel = b.t;
         }
-      });
+
+        buckets.push({
+          ms: bMs,
+          t: b.t,
+          hasValues,
+          i: hasValues ? round2(sumI) : null,
+          h: hasValues ? round2(sumH) : null,
+          p: hasValues ? round2(sumP) : null,
+          r: res
+        });
+      }
 
       appState.historyBuckets = buckets;
       appState.simStartLabel = firstLeakLabel;
+      updateLatencyBadge();
+    }
+
+    function updateLatencyBadge() {
+      const badge = document.getElementById("chart-latency-badge");
+      if (!badge) return;
+
+      if (appState.windowMode === "BURST") {
+        badge.textContent = appState.latestEventMs
+          ? `Stored Burst • Ends ${fmtTime(appState.latestEventMs)}`
+          : "Stored Burst";
+        badge.className = "px-2 py-0.5 rounded text-[10px] font-sora font-semibold bg-[#008086]/35 text-[#8bf2ff] border border-[#8bf2ff]/40 tabular-nums";
+        return;
+      }
+
+      if (!appState.latestEventMs) {
+        badge.textContent = "Live Window • Awaiting packets";
+        return;
+      }
+
+      const lagSec = Math.max(0, Math.round((Date.now() - appState.latestEventMs) / 1000));
+      if (lagSec <= 15) {
+        badge.textContent = `Live Now • Lag: ${lagSec}s`;
+        badge.className = "px-2 py-0.5 rounded text-[10px] font-sora font-semibold bg-[#00a52c]/25 text-[#8bf2ff] border border-[#00a52c]/60 tabular-nums";
+      } else {
+        badge.textContent = `Stream idle • Last packet ${fmtTime(appState.latestEventMs)}`;
+        badge.className = "px-2 py-0.5 rounded text-[10px] font-sora font-semibold bg-[#f59e0b]/25 text-[#fde68a] border border-[#f59e0b]/60 tabular-nums";
+      }
     }
 
     // =========================================================================
@@ -1149,8 +944,8 @@
       const latestStr = fmtTime(appState.latestEventMs);
       const now = new Date();
 
-      document.getElementById("hdr-date").textContent = fmtDate(appState.latestEventMs || now.getTime());
-      document.getElementById("hdr-time").textContent = latestStr;
+      document.getElementById("hdr-date").textContent = fmtDate(now.getTime());
+      document.getElementById("hdr-time").textContent = now.toTimeString().slice(0, 8);
       document.getElementById("strip-latest-event").textContent = latestStr;
       document.getElementById("strip-last-sync").textContent = now.toTimeString().slice(0, 8);
 
@@ -1363,34 +1158,26 @@
       ctx1.clearRect(0, 0, W1, H1);
       ctx2.clearRect(0, 0, W2, H2);
 
+      const validPts = (hist || []).filter(d => d.hasValues);
+
       if (!hist || hist.length < 2) {
         document.getElementById("leg-inlet").textContent = "--";
         document.getElementById("leg-house").textContent = "--";
         document.getElementById("leg-pipe").textContent  = "--";
         document.getElementById("leg-res").textContent   = "--";
-
-        ctx1.fillStyle = "#64748b";
-        ctx1.font = "500 12px 'Plus Jakarta Sans', sans-serif";
-        ctx1.textAlign = "center";
-        ctx1.fillText("Waiting for 30-minute telemetry history...", W1 / 2, H1 / 2);
-
-        ctx2.fillStyle = "#64748b";
-        ctx2.font = "500 12px 'Plus Jakarta Sans', sans-serif";
-        ctx2.textAlign = "center";
-        ctx2.fillText("Residual time-series pending...", W2 / 2, H2 / 2);
         return;
       }
 
-      const latestPt = hist[hist.length - 1];
-      document.getElementById("leg-inlet").textContent = fmtNum(latestPt.i);
-      document.getElementById("leg-house").textContent = fmtNum(latestPt.h);
-      document.getElementById("leg-pipe").textContent  = fmtNum(latestPt.p);
-      document.getElementById("leg-res").textContent   = fmtNum(latestPt.r);
+      const latestPt = validPts.length > 0 ? validPts[validPts.length - 1] : null;
+      document.getElementById("leg-inlet").textContent = latestPt ? fmtNum(latestPt.i) : "--";
+      document.getElementById("leg-house").textContent = latestPt ? fmtNum(latestPt.h) : "--";
+      document.getElementById("leg-pipe").textContent  = latestPt ? fmtNum(latestPt.p) : "--";
+      document.getElementById("leg-res").textContent   = latestPt ? fmtNum(latestPt.r) : "--";
 
-      const isHighRes = Math.abs(latestPt.r) > 10;
+      const isHighRes = latestPt ? Math.abs(latestPt.r) > 10 : false;
       document.getElementById("leg-res-swatch").style.backgroundColor = isHighRes ? "#dc2626" : "#f59e0b";
 
-      const padL = 54, padR = 14, padT1 = 10, padB1 = 18;
+      const padL = 54, padR = 26, padT1 = 12, padB1 = 18;
       const plotW = W1 - padL - padR;
       const plotH1 = H1 - padT1 - padB1;
       const getX = idx => padL + (idx / (hist.length - 1)) * plotW;
@@ -1399,8 +1186,10 @@
       const simX = simIdx >= 0 ? getX(simIdx) : null;
 
       // --- TOP FLOW CHART ---
-      const allFlowVals = hist.flatMap(d => [d.i, d.h, d.p]);
-      const maxFlow = Math.max(100, Math.ceil(Math.max(...allFlowVals) / 100) * 100);
+      const allFlowVals = validPts.flatMap(d => [d.i, d.h, d.p]);
+      const maxFlow = allFlowVals.length > 0
+        ? Math.max(100, Math.ceil(Math.max(...allFlowVals) / 100) * 100)
+        : 800;
       const getY1 = v => padT1 + plotH1 - (v / maxFlow) * plotH1;
 
       const yTicks1 = [0, Math.round(maxFlow * 0.5), maxFlow];
@@ -1431,19 +1220,22 @@
       ctx1.fillText("Flow (LPM)", 0, 0);
       ctx1.restore();
 
-      // X-Axis Labels
-      const xStep = Math.max(1, Math.floor(hist.length / 6));
+      // X-Axis Labels (Every 5 minutes across the 30-min rolling window)
+      const xStep = 30; // 30 * 10s = 5 minutes
       ctx1.fillStyle = "#64748b";
       ctx1.font = "600 9.5px 'Plus Jakarta Sans', sans-serif";
       ctx1.textAlign = "center";
       ctx1.textBaseline = "alphabetic";
       hist.forEach((d, idx) => {
         if (idx % xStep === 0 || idx === hist.length - 1) {
-          ctx1.fillText(d.t.slice(0, 5), getX(idx), H1 - 3);
+          const isLast = idx === hist.length - 1;
+          ctx1.fillStyle = isLast && appState.windowMode === "LIVE" ? "#008086" : "#64748b";
+          ctx1.font = isLast ? "700 9.5px 'Plus Jakarta Sans', sans-serif" : "600 9.5px 'Plus Jakarta Sans', sans-serif";
+          ctx1.fillText(d.t, getX(idx), H1 - 3);
         }
       });
 
-      // Helper to draw line series
+      // Helper to draw line series with gap support
       function drawLineSeries(ctx, accessor, color, width, dash = []) {
         ctx.save();
         ctx.strokeStyle = color;
@@ -1451,11 +1243,21 @@
         ctx.lineJoin = "round";
         ctx.setLineDash(dash);
         ctx.beginPath();
+        let penDown = false;
         hist.forEach((d, idx) => {
+          const val = accessor(d);
+          if (!d.hasValues || val === null || val === undefined) {
+            penDown = false;
+            return;
+          }
           const x = getX(idx);
-          const y = getY1(accessor(d));
-          if (idx === 0) ctx.moveTo(x, y);
-          else ctx.lineTo(x, y);
+          const y = getY1(val);
+          if (!penDown) {
+            ctx.moveTo(x, y);
+            penDown = true;
+          } else {
+            ctx.lineTo(x, y);
+          }
         });
         ctx.stroke();
         ctx.restore();
@@ -1477,12 +1279,40 @@
         ctx1.restore();
       }
 
+      // Live Right-Edge Cursor ("NOW")
+      const rightEdgeX = getX(hist.length - 1);
+      if (appState.windowMode === "LIVE") {
+        ctx1.save();
+        ctx1.strokeStyle = "#00a52c";
+        ctx1.lineWidth = 1.5;
+        ctx1.beginPath();
+        ctx1.moveTo(rightEdgeX, padT1);
+        ctx1.lineTo(rightEdgeX, H1 - padB1);
+        ctx1.stroke();
+        ctx1.fillStyle = "#00a52c";
+        ctx1.font = "700 8.5px 'Sora', sans-serif";
+        ctx1.textAlign = "right";
+        ctx1.fillText("NOW", rightEdgeX - 4, padT1 + 9);
+        ctx1.restore();
+      }
+
+      if (validPts.length === 0) {
+        ctx1.fillStyle = "#64748b";
+        ctx1.font = "500 11.5px 'Plus Jakarta Sans', sans-serif";
+        ctx1.textAlign = "center";
+        ctx1.fillText(
+          "No sensor packets in the last 30 minutes • Click 'Window: Live Now' to inspect latest stored burst",
+          W1 / 2,
+          padT1 + plotH1 / 2
+        );
+      }
+
       // --- BOTTOM RESIDUAL CHART ---
       const padT2 = 8, padB2 = 18;
       const plotH2 = H2 - padT2 - padB2;
-      const rVals = hist.map(d => d.r);
-      const minR = Math.min(0, Math.floor(Math.min(...rVals) / 10) * 10);
-      const maxR = Math.max(5, Math.ceil(Math.max(...rVals) / 10) * 10);
+      const rVals = validPts.map(d => d.r);
+      const minR = rVals.length > 0 ? Math.min(0, Math.floor(Math.min(...rVals) / 10) * 10) : 0;
+      const maxR = rVals.length > 0 ? Math.max(5, Math.ceil(Math.max(...rVals) / 10) * 10) : 20;
       const getY2 = v => padT2 + plotH2 - ((v - minR) / (maxR - minR)) * plotH2;
 
       const yTicks2 = [minR, 0, maxR].filter((v, i, arr) => arr.indexOf(v) === i);
@@ -1516,46 +1346,40 @@
       ctx2.fillText("Residual", 0, 0);
       ctx2.restore();
 
-      ctx2.fillStyle = "#64748b";
-      ctx2.font = "600 9.5px 'Plus Jakarta Sans', sans-serif";
       ctx2.textAlign = "center";
       ctx2.textBaseline = "alphabetic";
       hist.forEach((d, idx) => {
         if (idx % xStep === 0 || idx === hist.length - 1) {
-          ctx2.fillText(d.t.slice(0, 5), getX(idx), H2 - 3);
+          const isLast = idx === hist.length - 1;
+          ctx2.fillStyle = isLast && appState.windowMode === "LIVE" ? "#008086" : "#64748b";
+          ctx2.font = isLast ? "700 9.5px 'Plus Jakarta Sans', sans-serif" : "600 9.5px 'Plus Jakarta Sans', sans-serif";
+          ctx2.fillText(d.t, getX(idx), H2 - 3);
         }
       });
 
       const lineColorR = isHighRes ? "#dc2626" : "#f59e0b";
       const zeroY = getY2(0);
 
-      // Area fill
-      ctx2.save();
-      ctx2.fillStyle = isHighRes ? "rgba(220, 38, 38, 0.14)" : "rgba(245, 158, 11, 0.16)";
-      ctx2.beginPath();
-      hist.forEach((d, idx) => {
-        const x = getX(idx);
-        const y = getY2(d.r);
-        if (idx === 0) ctx2.moveTo(x, y);
-        else ctx2.lineTo(x, y);
-      });
-      ctx2.lineTo(getX(hist.length - 1), zeroY);
-      ctx2.lineTo(getX(0), zeroY);
-      ctx2.closePath();
-      ctx2.fill();
-      ctx2.restore();
-
-      // Residual line
+      // Residual line with gap support
       ctx2.save();
       ctx2.strokeStyle = lineColorR;
       ctx2.lineWidth = 2.2;
       ctx2.lineJoin = "round";
       ctx2.beginPath();
+      let resPenDown = false;
       hist.forEach((d, idx) => {
+        if (!d.hasValues || d.r === null || d.r === undefined) {
+          resPenDown = false;
+          return;
+        }
         const x = getX(idx);
         const y = getY2(d.r);
-        if (idx === 0) ctx2.moveTo(x, y);
-        else ctx2.lineTo(x, y);
+        if (!resPenDown) {
+          ctx2.moveTo(x, y);
+          resPenDown = true;
+        } else {
+          ctx2.lineTo(x, y);
+        }
       });
       ctx2.stroke();
       ctx2.restore();
@@ -1568,6 +1392,17 @@
         ctx2.beginPath();
         ctx2.moveTo(simX, padT2);
         ctx2.lineTo(simX, H2 - padB2);
+        ctx2.stroke();
+        ctx2.restore();
+      }
+
+      if (appState.windowMode === "LIVE") {
+        ctx2.save();
+        ctx2.strokeStyle = "#00a52c";
+        ctx2.lineWidth = 1.5;
+        ctx2.beginPath();
+        ctx2.moveTo(rightEdgeX, padT2);
+        ctx2.lineTo(rightEdgeX, H2 - padB2);
         ctx2.stroke();
         ctx2.restore();
       }
@@ -1594,23 +1429,24 @@
           c.restore();
         });
 
-        // Dots
-        function drawDot(c, x, y, fill) {
-          c.save();
-          c.fillStyle = fill;
-          c.strokeStyle = "#ffffff";
-          c.lineWidth = 1.5;
-          c.beginPath();
-          c.arc(x, y, 3.8, 0, Math.PI * 2);
-          c.fill();
-          c.stroke();
-          c.restore();
-        }
+        if (pt.hasValues) {
+          function drawDot(c, x, y, fill) {
+            c.save();
+            c.fillStyle = fill;
+            c.strokeStyle = "#ffffff";
+            c.lineWidth = 1.5;
+            c.beginPath();
+            c.arc(x, y, 3.8, 0, Math.PI * 2);
+            c.fill();
+            c.stroke();
+            c.restore();
+          }
 
-        drawDot(ctx1, cx, getY1(pt.i), "#008086");
-        drawDot(ctx1, cx, getY1(pt.h), "#00bbd7");
-        drawDot(ctx1, cx, getY1(pt.p), "#001d1e");
-        drawDot(ctx2, cx, getY2(pt.r), lineColorR);
+          drawDot(ctx1, cx, getY1(pt.i), "#008086");
+          drawDot(ctx1, cx, getY1(pt.h), "#00bbd7");
+          drawDot(ctx1, cx, getY1(pt.p), "#001d1e");
+          drawDot(ctx2, cx, getY2(pt.r), lineColorR);
+        }
       }
     }
 
@@ -1622,7 +1458,7 @@
         const rect = canvasEl.getBoundingClientRect();
         const clientX = evt.touches ? evt.touches[0].clientX : evt.clientX;
         const relX = clientX - rect.left;
-        const padL = 54, padR = 14;
+        const padL = 54, padR = 26;
         const plotW = Math.max(1, rect.width - padL - padR);
         const clampedX = Math.max(padL, Math.min(rect.width - padR, relX));
         const idx = Math.round(((clampedX - padL) / plotW) * (hist.length - 1));
@@ -1640,10 +1476,10 @@
           : Array.from(appState.selectedBranches).join(" + ");
 
         document.getElementById("tt-timestamp").textContent = `${pt.t} • ${selLabel}`;
-        document.getElementById("tt-inlet").textContent = `${fmtNum(pt.i)} LPM`;
-        document.getElementById("tt-house").textContent = `${fmtNum(pt.h)} LPM`;
-        document.getElementById("tt-pipe").textContent = `${fmtNum(pt.p)} LPM`;
-        document.getElementById("tt-residual").textContent = `${fmtNum(pt.r)} LPM`;
+        document.getElementById("tt-inlet").textContent = pt.hasValues ? `${fmtNum(pt.i)} LPM` : "No packet";
+        document.getElementById("tt-house").textContent = pt.hasValues ? `${fmtNum(pt.h)} LPM` : "No packet";
+        document.getElementById("tt-pipe").textContent = pt.hasValues ? `${fmtNum(pt.p)} LPM` : "No packet";
+        document.getElementById("tt-residual").textContent = pt.hasValues ? `${fmtNum(pt.r)} LPM` : "--";
 
         tt.classList.remove("hidden");
         const leftOffset = Math.min(wrapRect.width - 210, Math.max(12, clientX - wrapRect.left + 14));
@@ -1710,13 +1546,25 @@
     });
 
     document.getElementById("btn-manual-refresh").addEventListener("click", () => {
-      appState.countdown = 5;
+      appState.countdown = 3;
       if (appState.isAuthenticated) {
         fetchLiveTelemetry();
       } else if (!appState.isOfflineFallback) {
         authenticateEnterprise();
       } else {
         activateOfflineFallback();
+      }
+    });
+
+    document.getElementById("btn-window-mode").addEventListener("click", () => {
+      appState.windowMode = appState.windowMode === "LIVE" ? "BURST" : "LIVE";
+      document.getElementById("btn-window-mode").textContent =
+        appState.windowMode === "LIVE" ? "Window: Live Now" : "Window: Latest Burst";
+      if (appState.isAuthenticated) {
+        fetchLiveTelemetry();
+      } else {
+        rebuildChartBucketsFromSelection();
+        renderCharts();
       }
     });
 
@@ -1729,12 +1577,17 @@
     });
     chartResizeObserver.observe(document.getElementById("charts-container"));
 
-    // 5-Second Live Polling Ticker
+    // 1-Second Real-Time Header Clock + 3-Second Live Polling Ticker
     setInterval(() => {
+      const now = new Date();
+      document.getElementById("hdr-date").textContent = fmtDate(now.getTime());
+      document.getElementById("hdr-time").textContent = now.toTimeString().slice(0, 8);
+      updateLatencyBadge();
+
       if (!appState.isAuthenticated) return;
       appState.countdown -= 1;
       if (appState.countdown <= 0) {
-        appState.countdown = 5;
+        appState.countdown = 3;
         fetchLiveTelemetry();
       }
       document.getElementById("strip-countdown").textContent = `${appState.countdown}s`;
