@@ -1,1879 +1,505 @@
 <!DOCTYPE html>
-<html lang="en" class="h-screen w-screen overflow-hidden">
+<html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>WATER NETWORK | LIVE OPERATIONS</title>
-
-  <!-- Google Fonts: Sora (Headings & KPIs) + Plus Jakarta Sans (Body) -->
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Sora:wght@400;500;600;700&display=swap" rel="stylesheet" />
-
-  <!-- Tailwind CSS -->
-  <script src="https://cdn.tailwindcss.com"></script>
-
-  <!-- ArcGIS Maps SDK for JavaScript v5.2 & Calcite Components -->
-  <link rel="stylesheet" href="https://js.arcgis.com/5.2/esri/themes/light/main.css" />
-  <script type="module" src="https://js.arcgis.com/5.2/"></script>
-
-  <style>
-    :root {
-      /* GeoInnovation Brand Colour Palette */
-      --brand-deep-terrain: #001d1e;
-      --brand-ocean-teal: #008086;
-      --brand-land-green: #00a52c;
-      --brand-horizon-blue: #8bf2ff;
-      --brand-river-blue: #00bbd7;
-
-      /* Operational Surfaces & Semantic Alerts */
-      --bg-canvas: #f2f7f8;
-      --bg-card: #ffffff;
-      --border-subtle: #d5e3e5;
-      --alert-crimson: #dc2626;
-      --alert-amber: #f59e0b;
-      --alert-amber-bg: #fffbeb;
-
-      /* Calcite Design System Overrides */
-      --calcite-font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
-      --calcite-color-brand: #008086;
-      --calcite-color-brand-hover: #00666b;
-      --calcite-color-brand-press: #004d51;
-      --calcite-color-status-success: #00a52c;
-      --calcite-color-status-warning: #f59e0b;
-      --calcite-color-status-danger: #dc2626;
-    }
-
-    html, body {
-      height: 100vh;
-      width: 100vw;
-      overflow: hidden;
-      margin: 0;
-      padding: 0;
-      font-family: 'Plus Jakarta Sans', sans-serif;
-      background-color: var(--bg-canvas);
-      color: var(--brand-deep-terrain);
-    }
-
-    .font-sora {
-      font-family: 'Sora', sans-serif;
-    }
-
-    /* Full-Viewport Non-Scrolling Shell Grid */
-    .dashboard-shell {
-      display: grid;
-      grid-template-rows: auto auto auto minmax(0, 1fr);
-      height: 100vh;
-      width: 100vw;
-      overflow: hidden;
-    }
-
-    /* Main Workspace Grid: KPI Row + Map/Right Cards + Full-Width Chart */
-    .workspace-grid {
-      display: grid;
-      grid-template-rows: auto minmax(0, 1.08fr) minmax(0, 0.92fr);
-      gap: 0.6rem;
-      padding: 0.6rem 1rem;
-      min-height: 0;
-      overflow: hidden;
-    }
-
-    /* Card Containers */
-    .op-card {
-      background-color: var(--bg-card);
-      border: 1px solid var(--border-subtle);
-      border-radius: 10px;
-      box-shadow: 0 2px 8px rgba(0, 29, 30, 0.04);
-      display: flex;
-      flex-direction: column;
-      min-height: 0;
-      overflow: hidden;
-    }
-
-    .op-card-header {
-      background-color: var(--brand-deep-terrain);
-      color: #ffffff;
-      padding: 6px 12px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      border-bottom: 2px solid var(--brand-ocean-teal);
-      flex-shrink: 0;
-    }
-
-    /* Branch KPI Cards */
-    .branch-kpi-card {
-      background-color: var(--bg-card);
-      border: 1.5px solid var(--border-subtle);
-      border-radius: 10px;
-      transition: all 0.18s ease;
-      cursor: pointer;
-      padding: 0.5rem 0.75rem;
-    }
-
-    .branch-kpi-card:hover {
-      border-color: var(--brand-ocean-teal);
-      box-shadow: 0 4px 12px rgba(0, 29, 30, 0.08);
-    }
-
-    .branch-kpi-card.is-selected {
-      border: 2px solid var(--brand-ocean-teal);
-      box-shadow: 0 0 0 2px rgba(0, 128, 134, 0.15);
-    }
-
-    .branch-kpi-card.is-deviation {
-      background-color: var(--alert-amber-bg);
-    }
-
-    /* MapView Container */
-    #viewDiv {
-      width: 100%;
-      height: 100%;
-      min-height: 0;
-      outline: none;
-    }
-
-    .esri-view .esri-view-surface--inset-outline:focus::after {
-      outline: none !important;
-    }
-
-    /* Responsive HTML5 Canvas */
-    canvas.chart-canvas {
-      display: block;
-      width: 100%;
-      height: 100%;
-    }
-
-    /* Branch Multi-Select Pills */
-    .branch-pill {
-      padding: 3px 10px;
-      border-radius: 9999px;
-      font-size: 11px;
-      font-weight: 600;
-      border: 1px solid rgba(139, 242, 255, 0.35);
-      color: #cbd5e1;
-      background: rgba(255, 255, 255, 0.06);
-      cursor: pointer;
-      transition: all 0.15s ease;
-      user-select: none;
-    }
-
-    .branch-pill:hover {
-      border-color: var(--brand-horizon-blue);
-      color: #ffffff;
-    }
-
-    .branch-pill.active {
-      background-color: var(--brand-ocean-teal);
-      border-color: var(--brand-horizon-blue);
-      color: #ffffff;
-      box-shadow: 0 0 0 1px rgba(139, 242, 255, 0.3);
-    }
-
-    @keyframes livePulse {
-      0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(0, 187, 215, 0.7); }
-      70% { transform: scale(1); box-shadow: 0 0 0 6px rgba(0, 187, 215, 0); }
-      100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(0, 187, 215, 0); }
-    }
-
-    .pulse-river {
-      animation: livePulse 2s infinite;
-    }
-  </style>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Water network | Live operations</title>
+<!-- ArcGIS Maps SDK for JavaScript 5.2: core ($arcgis loader) + map components (bundles Calcite Design System) -->
+<script type="module" src="https://js.arcgis.com/5.2/"></script>
+<script type="module" src="https://js.arcgis.com/5.2/map-components/"></script>
+<style>
+  html, body { height: 100%; margin: 0; }
+  body { font-family: var(--calcite-font-family); }
+  calcite-shell { height: 100%; }
+  .strip { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; padding: .5rem 1rem; background: var(--calcite-color-foreground-1); border-bottom: 1px solid var(--calcite-color-border-3); font-size: var(--calcite-font-size--1); color: var(--calcite-color-text-2); }
+  .strip .grow { margin-inline-start: auto; display: flex; gap: .5rem; align-items: center; }
+  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: .5rem; padding: .5rem 1rem; background: var(--calcite-color-background); }
+  .kpi { cursor: pointer; }
+  .kpi.sel { outline: 2px solid var(--calcite-color-brand); outline-offset: -2px; }
+  .kpi-head { display: flex; align-items: center; justify-content: space-between; gap: .5rem; font-weight: var(--calcite-font-weight-medium); }
+  .metrics { display: grid; grid-template-columns: repeat(4, 1fr); text-align: center; margin-top: .25rem; }
+  .metrics div { padding: 0 .25rem; border-inline-end: 1px solid var(--calcite-color-border-3); }
+  .metrics div:last-child { border: 0; }
+  .metrics small { display: block; color: var(--calcite-color-text-3); font-size: var(--calcite-font-size--2); }
+  .metrics b { display: block; font-size: var(--calcite-font-size-1); font-variant-numeric: tabular-nums; color: var(--calcite-color-text-1); }
+  .metrics .res b, .metrics .res small { color: var(--c, var(--calcite-color-text-1)); }
+  .center { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+  .center arcgis-map { flex: 1; min-height: 0; }
+  #chartPanel { height: 270px; flex-shrink: 0; border-top: 1px solid var(--calcite-color-border-3); }
+  .chart-body { height: 100%; display: flex; flex-direction: column; padding: .25rem .75rem; box-sizing: border-box; position: relative; }
+  .chart-wrap { flex: 1; min-height: 0; }
+  canvas { width: 100%; height: 100%; display: block; cursor: crosshair; }
+  .legend { display: flex; flex-wrap: wrap; gap: .75rem; font-size: var(--calcite-font-size--2); color: var(--calcite-color-text-2); padding-bottom: .25rem; }
+  .legend i { display: inline-block; width: 12px; height: 4px; border-radius: 2px; margin-inline-end: 4px; vertical-align: middle; }
+  .legend b { color: var(--calcite-color-text-1); font-variant-numeric: tabular-nums; }
+  #tip { position: absolute; top: 4px; pointer-events: none; background: var(--calcite-color-foreground-1); border: 1px solid var(--calcite-color-border-1); box-shadow: var(--calcite-shadow-sm, 0 2px 8px rgba(0,0,0,.2)); border-radius: 4px; padding: 4px 8px; font-size: var(--calcite-font-size--2); z-index: 5; display: none; font-variant-numeric: tabular-nums; }
+  .big { font-size: var(--calcite-font-size-3); font-weight: var(--calcite-font-weight-medium); font-variant-numeric: tabular-nums; }
+  .bal { display: grid; grid-template-columns: repeat(2, 1fr); gap: .75rem; text-align: center; }
+  .bal small { display: block; color: var(--calcite-color-text-3); font-size: var(--calcite-font-size--2); }
+  .bal b { font-size: var(--calcite-font-size-1); font-variant-numeric: tabular-nums; }
+  .sub { color: var(--calcite-color-text-3); font-size: var(--calcite-font-size--2); }
+  .clock { text-align: end; line-height: 1.2; font-variant-numeric: tabular-nums; }
+</style>
 </head>
-<body class="dashboard-shell antialiased">
+<body class="calcite-mode-light">
 
-  <!-- =====================================================================
-       SSO AUTHENTICATION OVERLAY (IMMEDIATELY REMOVED AFTER SSO LOGIN)
-       ===================================================================== -->
-  <div id="auth-overlay" class="fixed inset-0 bg-[#001d1e]/90 backdrop-blur-xs flex flex-col items-center justify-center text-white z-50 p-4 text-center">
-    <calcite-loader label="Connecting to ArcGIS Enterprise Telemetry" scale="l"></calcite-loader>
-    <p class="font-sora text-sm font-bold tracking-wider uppercase mt-3 text-[#8bf2ff]">
-      CONNECTING TO ARCGIS ENTERPRISE TELEMETRY
-    </p>
-    <p class="text-xs text-slate-300 mt-1 max-w-md">
-      Complete the ArcGIS Enterprise SSO dialog if prompted to stream live network readings.
-    </p>
+<div id="auth" style="position:fixed;inset:0;z-index:100"><calcite-scrim loading></calcite-scrim></div>
+
+<calcite-shell>
+  <calcite-navigation slot="header">
+    <calcite-navigation-logo slot="logo" heading="Water network" description="Live operations · Esri Indonesia"></calcite-navigation-logo>
+    <div slot="content-end" style="display:flex;align-items:center;gap:.75rem;padding-inline:.75rem">
+      <div class="clock"><div class="sub" id="hdrDate">--</div><strong id="hdrTime">--:--:--</strong></div>
+      <calcite-action id="modeBtn" icon="moon" text="Toggle light/dark mode" scale="m"></calcite-action>
+    </div>
+    <calcite-navigation-user slot="user" id="user" full-name="ArcGIS Enterprise" username="Authenticating…"></calcite-navigation-user>
+  </calcite-navigation>
+
+  <div slot="panel-top">
+    <div class="strip">
+      <calcite-chip id="pollChip" kind="neutral" scale="s" appearance="outline-fill">Connecting</calcite-chip>
+      <span><strong id="fresh">-- / 9</strong> flow sensors fresh</span>
+      <span>· Latest event <strong id="latest">--:--:--</strong></span>
+      <span>· Last sync <strong id="sync">--:--:--</strong></span>
+      <calcite-chip scale="s" id="cd" appearance="outline">3s</calcite-chip>
+      <div class="grow">
+        <span id="conn">Initializing SSO…</span>
+        <calcite-button id="refresh" scale="s" icon-start="refresh">Refresh</calcite-button>
+      </div>
+    </div>
+    <calcite-notice id="banner" open icon="check-circle" kind="success" width="full" scale="s" style="margin:.5rem 1rem 0">
+      <div slot="title" id="bTitle">All branches balanced</div>
+      <div slot="message" id="bMsg">Awaiting live sensor packets from distribution branches.</div>
+    </calcite-notice>
+    <div class="kpis" id="kpis"></div>
   </div>
 
-  <!-- =====================================================================
-       1. TOP BRAND HEADER BAR (#001d1e Deep Terrain)
-       ===================================================================== -->
-  <header style="background-color: var(--brand-deep-terrain);" class="text-white px-4 py-2 border-b border-[#008086]/60 shrink-0">
-    <div class="w-full flex items-center justify-between gap-3">
-      
-      <!-- Left: GeoInnovation SVG Logo + Exact Title (No Subtitle) -->
-      <div class="flex items-center gap-3.5 min-w-0">
-        <div class="flex items-center pr-3.5 border-r border-white/15 shrink-0">
-          <svg width="132" height="36" viewBox="0 0 215 62" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="geo innovation by Esri Indonesia">
-            <path d="M84 21 C99 10, 117 4, 134 2 C121 9, 108 16, 97 23 Z" fill="#00a52c" />
-            <path d="M99 23 C114 14, 132 8, 151 6 C137 13, 123 19, 112 24 Z" fill="#008086" />
-            <path d="M114 24 C130 17, 148 12, 168 11 C153 17, 139 22, 127 25 Z" fill="#8bf2ff" />
-            <path d="M129 25 C145 20, 163 17, 184 17 C168 22, 154 25, 142 26 Z" fill="#00bbd7" />
-            <text x="2" y="24" fill="#FFFFFF" font-family="Sora, sans-serif" font-weight="600" font-size="22" letter-spacing="-0.03em">geo</text>
-            <text x="2" y="44" fill="#FFFFFF" font-family="Sora, sans-serif" font-weight="400" font-size="21" letter-spacing="-0.02em">innovation</text>
-            <text x="3" y="57" fill="#8bf2ff" font-family="Plus Jakarta Sans, sans-serif" font-weight="600" font-size="9.5" letter-spacing="0.02em">by Esri Indonesia</text>
-          </svg>
+  <calcite-shell-panel slot="panel-end" width-scale="m" resizable>
+    <calcite-panel heading="Station status">
+      <calcite-block heading="Reservoir secondary telemetry" description="WU-RES-010 · Tank level sensor" icon-start="data" open collapsible>
+        <calcite-chip slot="control" id="tankChip" scale="s" kind="neutral">--</calcite-chip>
+        <div class="big" id="tankVal">-- L</div>
+        <div class="sub" id="tankSub">Secondary storage · updated <span id="tankTime">--:--:--</span></div>
+      </calcite-block>
+      <calcite-block heading="Network balance" description="Sum of branches A, B and C" icon-start="graph-bar" open collapsible>
+        <div class="bal">
+          <div><b id="nIn">--</b><small>Inlet (LPM)</small></div>
+          <div><b id="nOut">--</b><small>Outlets (LPM)</small></div>
+          <div><b id="nLoss">--</b><small>Estimated loss (LPM)</small></div>
+          <div><b id="nImb">--%</b><small>Imbalance</small></div>
         </div>
+        <div class="sub" id="nM3" style="margin-top:.75rem;text-align:center">-- m³/day equivalent if current loss persists.</div>
+      </calcite-block>
+    </calcite-panel>
+  </calcite-shell-panel>
 
-        <h1 class="font-sora text-sm sm:text-base lg:text-lg font-bold tracking-wider text-white truncate">
-          WATER NETWORK | LIVE OPERATIONS
-        </h1>
+  <div class="center">
+    <arcgis-map id="map">
+      <arcgis-zoom slot="top-left"></arcgis-zoom>
+      <arcgis-home slot="top-left"></arcgis-home>
+      <arcgis-compass slot="top-left"></arcgis-compass>
+      <arcgis-scale-bar slot="bottom-left" unit="metric"></arcgis-scale-bar>
+      <arcgis-expand slot="top-right" expand-icon="legend"><arcgis-legend></arcgis-legend></arcgis-expand>
+      <calcite-button slot="top-right" id="zoomSensors" icon-start="zoom-to-object" appearance="solid" kind="neutral" scale="s">Zoom to active sensors</calcite-button>
+    </arcgis-map>
+
+    <calcite-panel id="chartPanel" heading="Flow history · last 30 min">
+      <calcite-chip slot="header-actions-start" id="lagChip" scale="s" appearance="outline">Live window</calcite-chip>
+      <calcite-button slot="header-actions-end" id="winBtn" scale="s" appearance="outline" icon-start="clock">Window: live now</calcite-button>
+      <div slot="header-actions-end" id="pills" style="display:flex;gap:.25rem"></div>
+      <div class="chart-body" id="chartBody">
+        <div id="tip"></div>
+        <div class="legend">
+          <span><i style="background:var(--calcite-color-brand)"></i>Inlet <b id="lgI">--</b></span>
+          <span><i style="background:var(--calcite-color-status-info)"></i>House outlet <b id="lgH">--</b></span>
+          <span><i style="background:var(--calcite-color-text-1)"></i>Pipe-end <b id="lgP">--</b></span>
+          <span><i id="lgSw" style="background:var(--calcite-color-status-warning)"></i>Residual <b id="lgR">--</b></span>
+        </div>
+        <div class="chart-wrap" style="flex:1.3"><canvas id="cvFlow"></canvas></div>
+        <div class="chart-wrap"><canvas id="cvRes"></canvas></div>
       </div>
-
-      <!-- Right: Subtle Enterprise Session Indicator + Live Polling Badge + Real-Time Clock -->
-      <div class="flex items-center gap-2.5 shrink-0">
-        <div class="flex items-center gap-2 bg-white/10 border border-[#8bf2ff]/30 rounded-lg px-2.5 py-1">
-          <span id="hdr-auth-dot" class="w-2 h-2 rounded-full bg-[#00bbd7] pulse-river"></span>
-          <div class="text-left leading-tight">
-            <div id="hdr-auth-user" class="text-[11px] font-semibold text-white">ArcGIS Enterprise</div>
-            <div id="hdr-auth-sub" class="text-[9.5px] text-[#8bf2ff] font-mono">Authenticating SSO...</div>
-          </div>
-        </div>
-
-        <span id="hdr-poll-badge" class="hidden sm:inline-flex items-center px-2 py-1 rounded-md text-[10px] font-sora font-bold tracking-wider uppercase bg-white/10 text-[#8bf2ff] border border-[#8bf2ff]/30">
-          CONNECTING
-        </span>
-
-        <!-- Live Date / Time -->
-        <div class="pl-2.5 border-l border-white/15 text-right hidden sm:block">
-          <div id="hdr-date" class="text-[10px] font-medium text-[#8bf2ff]">Dec 03, 2026</div>
-          <div id="hdr-time" class="font-sora text-xs font-semibold text-white tabular-nums tracking-wider">--:--:--</div>
-        </div>
-      </div>
-    </div>
-  </header>
-
-  <!-- =====================================================================
-       2. TOP STATUS STRIP
-       ===================================================================== -->
-  <section class="bg-white border-b border-[#d5e3e5] px-4 py-1.5 shrink-0">
-    <div class="w-full flex flex-wrap items-center justify-between gap-2 text-xs">
-      
-      <!-- Telemetry Freshness & Sync Readouts -->
-      <div class="flex flex-wrap items-center gap-3 sm:gap-4">
-        <div class="flex items-center gap-1.5 font-sora font-semibold text-[#001d1e] tracking-wide">
-          <span class="w-2 h-2 rounded-full bg-[#00bbd7] pulse-river"></span>
-          <span>CURRENT SNAPSHOT</span>
-        </div>
-
-        <span class="text-slate-300">|</span>
-
-        <div class="flex items-center gap-1.5">
-          <span id="strip-fresh-badge" class="inline-flex items-center justify-center w-4 h-4 rounded-full text-white" style="background-color: var(--brand-land-green);">
-            <calcite-icon icon="check" scale="s"></calcite-icon>
-          </span>
-          <span id="strip-fresh-count" class="font-sora font-bold text-[#001d1e] tabular-nums">-- / 9</span>
-          <span class="text-slate-600 font-medium">flow sensors fresh</span>
-        </div>
-
-        <span class="hidden sm:inline text-slate-300">|</span>
-
-        <div class="flex items-center gap-1.5 text-slate-600">
-          <span>Latest event:</span>
-          <span id="strip-latest-event" class="font-sora font-semibold text-[#001d1e] tabular-nums">--:--:--</span>
-        </div>
-
-        <span class="hidden md:inline text-slate-300">|</span>
-
-        <div class="flex items-center gap-1.5">
-          <span class="text-slate-600">Last sync:</span>
-          <span id="strip-last-sync" class="font-sora font-semibold text-[#001d1e] tabular-nums">--:--:--</span>
-          <span class="text-slate-500 hidden lg:inline">&bull; Sync target: <strong class="text-[#001d1e]">3 s</strong></span>
-          <span id="strip-countdown" class="px-1.5 py-0.2 rounded bg-[#f2f7f8] border border-[#d5e3e5] text-[11px] font-semibold text-[#008086] tabular-nums">
-            3s
-          </span>
-        </div>
-      </div>
-
-      <!-- Manual Refresh & Connection Chip -->
-      <div class="flex items-center gap-2">
-        <span id="conn-status-pill" class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[#f2f7f8] text-[#008086] border border-[#d5e3e5]">
-          Initializing Enterprise SSO...
-        </span>
-        <calcite-button id="btn-manual-refresh" appearance="solid" kind="brand" scale="s" icon-start="refresh">
-          Refresh
-        </calcite-button>
-      </div>
-    </div>
-  </section>
-
-  <!-- =====================================================================
-       3. COMPACT DYNAMIC ALERT BANNER
-       ===================================================================== -->
-  <div id="alert-banner" class="mx-4 mt-2 rounded-lg px-3.5 py-1.5 border transition-colors flex items-center justify-between gap-2 bg-[#ecfdf5] border-[#00a52c]/50 shrink-0">
-    <div class="flex items-center gap-2.5 min-w-0">
-      <span id="alert-badge-icon" class="w-6 h-6 rounded-md bg-[#00a52c] text-white flex items-center justify-center shrink-0">
-        <calcite-icon icon="check" scale="s"></calcite-icon>
-      </span>
-      <div class="text-xs truncate">
-        <strong id="alert-banner-title" class="font-sora text-[#065f46] font-bold tracking-wide">
-          ALL BRANCHES — NORMAL OPERATION
-        </strong>
-        <span id="alert-banner-sub" class="text-slate-600 font-medium ml-2">
-          Awaiting live sensor packets from distribution branches.
-        </span>
-      </div>
-    </div>
+    </calcite-panel>
   </div>
+</calcite-shell>
 
-  <!-- =====================================================================
-       4. MAIN VIEWPORT WORKSPACE (3 ROWS FITTING EXACTLY IN REMAINING HEIGHT)
-       ===================================================================== -->
-  <main class="workspace-grid">
+<script type="module">
+const [esriConfig, OAuthInfo, IdentityManager, WebMap, FeatureLayer, GraphicsLayer, Graphic] = await $arcgis.import([
+  "@arcgis/core/config.js", "@arcgis/core/identity/OAuthInfo.js", "@arcgis/core/identity/IdentityManager.js",
+  "@arcgis/core/WebMap.js", "@arcgis/core/layers/FeatureLayer.js", "@arcgis/core/layers/GraphicsLayer.js", "@arcgis/core/Graphic.js"
+]);
 
-    <!-- ROW 1: THREE BRANCH KPI CARDS -->
-    <section id="branch-cards-container" class="grid grid-cols-1 md:grid-cols-3 gap-2.5 shrink-0" aria-label="Branch Flow KPI Cards">
-      <!-- Rendered dynamically by renderBranchCards() -->
-    </section>
+// ---------- Config ----------
+const PORTAL_URL = "https://gis.esriindonesia.co.id/portal";
+const PORTAL_APP_ID = "FSBnEtiYWDUxsAkO"; // OAuth App ID from Portal > Settings > Registered info
+const WEBMAP_ID = "9532a41dde0c411f9c78f3f032ec115a";
+const FEATURE_SERVICE_URL = "https://gis.esriindonesia.co.id/server/rest/services/Hosted/Output_Maket_Water_Utilities/FeatureServer/0";
+esriConfig.portalUrl = PORTAL_URL;
+IdentityManager.registerOAuthInfos([new OAuthInfo({ appId: PORTAL_APP_ID, portalUrl: PORTAL_URL, popup: false })]);
 
-    <!-- ROW 2: WATER NETWORK MAP (LEFT) + RESERVOIR & NETWORK BALANCE (RIGHT, EQUAL TOTAL HEIGHT) -->
-    <section class="grid grid-cols-1 lg:grid-cols-12 gap-2.5 items-stretch min-h-0">
+const BRANCHES = {
+  "Branch A": { title: "Left branch (A)", inlet: "WU-RES-001", house: "WU-RES-004", pipe: "WU-RES-007", valve: null },
+  "Branch B": { title: "Middle branch (B)", inlet: "WU-RES-002", house: "WU-RES-005", pipe: "WU-RES-008", valve: "WU-VLV-011" },
+  "Branch C": { title: "Right branch (C)", inlet: "WU-RES-003", house: "WU-RES-006", pipe: "WU-RES-009", valve: null }
+};
+const KEYS = Object.keys(BRANCHES);
+const FLOW_IDS = KEYS.flatMap(k => [BRANCHES[k].inlet, BRANCHES[k].house, BRANCHES[k].pipe]);
 
-      <!-- Left (8 cols): WATER NETWORK MAP -->
-      <div class="lg:col-span-8 op-card h-full">
-        <div class="op-card-header">
-          <div class="flex items-center gap-2">
-            <calcite-icon icon="map" scale="s" style="color: var(--brand-horizon-blue);"></calcite-icon>
-            <h2 class="font-sora text-xs font-bold tracking-wider uppercase">
-              WATER NETWORK MAP
-            </h2>
-          </div>
-          <button id="btn-zoom-sensors" type="button" class="text-[11px] font-semibold text-[#8bf2ff] hover:text-white underline cursor-pointer">
-            Zoom to Active Sensors
-          </button>
-        </div>
+const S = { auth: false, offline: false, sel: new Set(KEYS), mode: "LIVE", countdown: 3, devices: {}, latestMs: null, raw: [], hist: [], simLabel: null, hover: -1, layer: null, tel: null, busy: false };
+const $ = id => document.getElementById(id);
+const viewEl = $("map");
 
-        <div class="relative flex-1 min-h-0 w-full bg-[#001d1e]">
-          <div id="viewDiv"></div>
+// ---------- Helpers ----------
+const r2 = v => Math.round((Number(v || 0) + Number.EPSILON) * 100) / 100;
+const nf = new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const fmt = v => (v == null || Number.isNaN(Number(v))) ? "--" : nf.format(Number(v));
+const fmtTime = ms => ms ? new Date(Number(ms)).toTimeString().slice(0, 8) : "--:--:--";
+const sqlTs = ms => { const d = new Date(ms), p = n => String(n).padStart(2, "0"); return `${d.getUTCFullYear()}-${p(d.getUTCMonth() + 1)}-${p(d.getUTCDate())} ${p(d.getUTCHours())}:${p(d.getUTCMinutes())}:${p(d.getUTCSeconds())}`; };
+const tok = (n, fb) => getComputedStyle(document.body).getPropertyValue(n).trim() || fb;
 
-          <!-- Map Loading Overlay (Auto-dismissed on view ready or timeout) -->
-          <div id="map-overlay" class="absolute inset-0 bg-[#001d1e]/85 backdrop-blur-xs flex flex-col items-center justify-center text-white z-20 p-4 text-center">
-            <calcite-loader id="map-loader" label="Loading Water Network Map" scale="m"></calcite-loader>
-            <p id="map-overlay-title" class="font-sora text-xs font-semibold tracking-wider uppercase mt-2 text-[#8bf2ff]">
-              Loading Water Network Map...
-            </p>
-            <p id="map-overlay-sub" class="text-xs text-slate-300 mt-1 max-w-md">
-              Rendering WebMap operational layers.
-            </p>
-          </div>
-        </div>
-      </div>
+function metrics(key, dev) {
+  const c = BRANCHES[key], i = dev[c.inlet], h = dev[c.house], p = dev[c.pipe], v = c.valve ? dev[c.valve] : null;
+  const hasData = !!(i || h || p);
+  const inlet = i ? r2(i.flow_lpm) : 0, house = h ? r2(h.flow_lpm) : 0, pipeEnd = p ? r2(p.flow_lpm) : 0;
+  const residual = r2(inlet - (house + pipeEnd));
+  const lossPct = inlet > 0 ? r2(residual / inlet * 100) : 0;
+  const up = x => String(x || "").toUpperCase();
+  const leak = !!(v && (up(v.device_state) === "LEAK" || up(v.leak_status) === "CRITICAL_LEAK"));
+  const warn = [i, h, p].some(d => d && up(d.leak_status) === "WARNING");
+  return { key, title: c.title, hasData, inlet, house, pipeEnd, residual, lossPct, dev: hasData && (leak || warn || Math.abs(lossPct) > 1) };
+}
 
-      <!-- Right (4 cols): RESERVOIR • SECONDARY TELEMETRY (Top) + NETWORK BALANCE (Bottom) -->
-      <div class="lg:col-span-4 flex flex-col gap-2.5 h-full min-h-0">
+// ---------- Map ----------
+async function initMap() {
+  try {
+    viewEl.map = new WebMap({ portalItem: { id: WEBMAP_ID } });
+    S.layer = new GraphicsLayer({ title: "Selected branch sensors" });
+    viewEl.map.add(S.layer);
+    await viewEl.viewOnReady();
+    drawSensors();
+  } catch (e) { console.warn("WebMap load warning:", e); }
+}
 
-        <!-- TOP RIGHT: RESERVOIR • SECONDARY TELEMETRY (WU-RES-010) -->
-        <div class="op-card flex-1">
-          <div class="op-card-header">
-            <div class="flex items-center gap-2">
-              <calcite-icon icon="data" scale="s" style="color: var(--brand-horizon-blue);"></calcite-icon>
-              <h2 class="font-sora text-xs font-bold tracking-wider uppercase">
-                RESERVOIR &bull; SECONDARY TELEMETRY
-              </h2>
-            </div>
-            <span id="tank-state-badge" class="px-2 py-0.5 rounded text-[10px] font-sora font-bold bg-[#008086] text-white tracking-wide uppercase">
-              --
-            </span>
-          </div>
+function drawSensors() {
+  if (!S.layer) return;
+  S.layer.removeAll();
+  const gs = [];
+  KEYS.filter(k => S.sel.has(k)).forEach(k => [BRANCHES[k].inlet, BRANCHES[k].house, BRANCHES[k].pipe].forEach(id => {
+    const d = S.devices[id]; if (!d) return;
+    const geometry = d.geometry || (d.lng != null ? { type: "point", longitude: +d.lng, latitude: +d.lat } : null);
+    if (!geometry) return;
+    const warn = String(d.leak_status || "").toUpperCase() === "WARNING";
+    gs.push(new Graphic({
+      geometry, attributes: { device_id: d.device_id, name: d.name, branch: d.branch, flow_lpm: d.flow_lpm },
+      symbol: { type: "simple-marker", size: 14, color: warn ? [220, 38, 38, .35] : [0, 187, 215, .35], outline: { color: warn ? [220, 38, 38] : [0, 128, 134], width: 2.5 } }
+    }));
+  }));
+  S.layer.addMany(gs);
+}
 
-          <div class="p-3 flex-1 flex items-center gap-3.5 min-h-0">
-            <!-- Cylindrical Tank Graphic -->
-            <svg class="w-14 h-14 shrink-0" viewBox="0 0 76 68" fill="none" aria-label="Reservoir Tank">
-              <ellipse cx="38" cy="58" rx="28" ry="6" fill="#cbd5e1" />
-              <path d="M 12 16 L 12 56 A 26 6 0 0 0 64 56 L 64 16 Z" fill="#e6eff0" stroke="#008086" stroke-width="1.5" />
-              <path id="tank-water-fill" d="M 13 28 L 13 56 A 25 5.5 0 0 0 63 56 L 63 28 Z" fill="#00bbd7" fill-opacity="0.45" />
-              <ellipse cx="38" cy="16" rx="26" ry="6" fill="#ffffff" stroke="#008086" stroke-width="1.5" />
-            </svg>
-            <div class="min-w-0 flex-1">
-              <div class="flex items-center gap-2">
-                <span class="text-[10px] font-mono font-semibold px-1.5 py-0.5 rounded bg-[#f2f7f8] text-[#008086] border border-[#d5e3e5]">WU-RES-010</span>
-                <span id="tank-updated" class="text-[11px] text-slate-500 tabular-nums">--:--:--</span>
-              </div>
-              <div id="tank-level-val" class="font-sora text-base sm:text-lg font-bold text-[#001d1e] tabular-nums mt-0.5 truncate">
-                -- L
-              </div>
-              <div id="tank-level-sub" class="text-[11px] text-slate-600 font-medium truncate">
-                Tank Level Sensor &bull; Secondary storage
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- BOTTOM RIGHT: NETWORK BALANCE -->
-        <div class="op-card flex-1">
-          <div class="op-card-header">
-            <div class="flex items-center gap-2">
-              <span class="font-sora font-bold text-sm leading-none" style="color: var(--brand-horizon-blue);">&Sigma;</span>
-              <h2 class="font-sora text-xs font-bold tracking-wider uppercase">NETWORK BALANCE</h2>
-            </div>
-          </div>
-
-          <div class="p-3 flex-1 flex flex-col justify-center text-center min-h-0">
-            <div class="grid grid-cols-4 divide-x divide-[#d5e3e5]">
-              <div class="px-1">
-                <div id="net-total-in" class="font-sora text-sm sm:text-base font-bold text-[#001d1e] tabular-nums">--</div>
-                <div class="text-[10px] text-slate-500 font-semibold leading-tight mt-0.5">LPM<br/>Inlet</div>
-              </div>
-              <div class="px-1">
-                <div id="net-total-out" class="font-sora text-sm sm:text-base font-bold text-[#001d1e] tabular-nums">--</div>
-                <div class="text-[10px] text-slate-500 font-semibold leading-tight mt-0.5">LPM<br/>Outlets</div>
-              </div>
-              <div class="px-1">
-                <div id="net-est-loss" class="font-sora text-sm sm:text-base font-bold text-[#dc2626] tabular-nums">--</div>
-                <div id="net-est-loss-lbl" class="text-[10px] text-[#dc2626] font-bold leading-tight mt-0.5">LPM<br/>Est. loss</div>
-              </div>
-              <div class="px-1">
-                <div id="net-imbalance" class="font-sora text-sm sm:text-base font-bold text-[#001d1e] tabular-nums">--%</div>
-                <div class="text-[10px] text-slate-500 font-semibold leading-tight mt-0.5">Imbalance</div>
-              </div>
-            </div>
-
-            <div id="net-m3-footer" class="mt-2 pt-1.5 border-t border-[#d5e3e5] text-[11px] font-medium text-slate-600 truncate">
-              -- m&sup3;/day equivalent if current loss persists.
-            </div>
-          </div>
-        </div>
-
-      </div>
-    </section>
-
-    <!-- ROW 3: FULL-WIDTH FLOW HISTORY • LAST 30 MIN WITH MULTI-BRANCH SELECTOR -->
-    <section class="op-card w-full min-h-0">
-      <div class="op-card-header flex-wrap">
-        <div class="flex items-center gap-2.5 flex-wrap">
-          <div class="flex items-center gap-2">
-            <calcite-icon icon="graph-time-series" scale="s" style="color: var(--brand-horizon-blue);"></calcite-icon>
-            <h2 class="font-sora text-xs font-bold tracking-wider uppercase">
-              FLOW HISTORY &bull; LAST 30 MIN
-            </h2>
-          </div>
-          <span id="chart-latency-badge" class="px-2 py-0.5 rounded text-[10px] font-sora font-semibold bg-white/10 text-[#8bf2ff] border border-[#8bf2ff]/30 tabular-nums">
-            Live Window &bull; --
-          </span>
-          <button type="button" id="btn-window-mode" class="px-2 py-0.5 rounded text-[10px] font-sora font-semibold bg-[#008086]/40 hover:bg-[#008086] text-white border border-[#8bf2ff]/40 cursor-pointer transition-colors" title="Switch between live wall-clock [now - 30m, now] and latest stored 30-min burst">
-            Window: Live Now
-          </button>
-        </div>
-
-        <!-- Multi-Select Branch Filter Pills (All Branches, Single, or Multiple) -->
-        <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter Flow History by Branch">
-          <span class="text-[11px] text-[#8bf2ff] font-medium mr-1 hidden sm:inline">Branches:</span>
-          <button type="button" id="pill-all" class="branch-pill active" data-branch="ALL">All Branches</button>
-          <button type="button" id="pill-Branch A" class="branch-pill active" data-branch="Branch A">Branch A (Left)</button>
-          <button type="button" id="pill-Branch B" class="branch-pill active" data-branch="Branch B">Branch B (Middle)</button>
-          <button type="button" id="pill-Branch C" class="branch-pill active" data-branch="Branch C">Branch C (Right)</button>
-        </div>
-      </div>
-
-      <div id="charts-container" class="px-3 py-2 flex-1 flex flex-col justify-between gap-1.5 relative min-h-0">
-        <!-- Hover Crosshair Tooltip -->
-        <div id="chart-tooltip" class="hidden pointer-events-none absolute z-30 bg-[#001d1e]/95 text-white text-xs rounded-lg px-3 py-1.5 shadow-xl border border-[#008086] tabular-nums">
-          <div id="tt-timestamp" class="font-sora font-semibold text-[#8bf2ff] border-b border-white/15 pb-0.5 mb-1">--:--:--</div>
-          <div class="grid grid-cols-2 gap-x-4 gap-y-0.5 text-[11px]">
-            <span class="text-[#8bf2ff]">Inlet:</span>
-            <span id="tt-inlet" class="font-sora font-bold text-right">-- LPM</span>
-            <span class="text-[#00bbd7]">House outlet:</span>
-            <span id="tt-house" class="font-sora font-bold text-right">-- LPM</span>
-            <span class="text-slate-300">Pipe-end:</span>
-            <span id="tt-pipe" class="font-sora font-bold text-right">-- LPM</span>
-            <span class="text-[#f59e0b] border-t border-white/15 pt-0.5 mt-0.5">Residual:</span>
-            <span id="tt-residual" class="font-sora font-bold text-[#f59e0b] text-right border-t border-white/15 pt-0.5 mt-0.5">-- LPM</span>
-          </div>
-        </div>
-
-        <!-- Top Panel: Flow Series (Inlet, House, Pipe-end) -->
-        <div class="flex items-center gap-3 flex-1 min-h-0">
-          <div id="flow-canvas-wrap" class="flex-1 h-full min-h-0 relative">
-            <canvas id="canvas-flow-chart" class="chart-canvas cursor-crosshair"></canvas>
-          </div>
-          <!-- Compact Legend -->
-          <div class="w-44 shrink-0 flex flex-col justify-center gap-1 text-[11px] bg-[#f2f7f8] px-2.5 py-1.5 rounded-lg border border-[#d5e3e5]">
-            <div class="flex items-center gap-1.5">
-              <span class="w-3 h-1 rounded-full shrink-0" style="background-color: var(--brand-ocean-teal);"></span>
-              <span class="text-slate-700 font-medium">Inlet</span>
-              <span id="leg-inlet" class="font-sora font-bold text-[#001d1e] ml-auto tabular-nums">--</span>
-            </div>
-            <div class="flex items-center gap-1.5">
-              <span class="w-3 h-1 rounded-full shrink-0" style="background-color: var(--brand-river-blue);"></span>
-              <span class="text-slate-700 font-medium">House</span>
-              <span id="leg-house" class="font-sora font-bold text-[#001d1e] ml-auto tabular-nums">--</span>
-            </div>
-            <div class="flex items-center gap-1.5">
-              <span class="w-3 h-1 rounded-full shrink-0" style="background-color: var(--brand-deep-terrain);"></span>
-              <span class="text-slate-700 font-medium">Pipe-end</span>
-              <span id="leg-pipe" class="font-sora font-bold text-[#001d1e] ml-auto tabular-nums">--</span>
-            </div>
-          </div>
-        </div>
-
-        <div class="border-t border-[#d5e3e5] shrink-0"></div>
-
-        <!-- Bottom Panel: Residual (LPM) -->
-        <div class="flex items-center gap-3 flex-1 min-h-0">
-          <div id="res-canvas-wrap" class="flex-1 h-full min-h-0 relative">
-            <canvas id="canvas-res-chart" class="chart-canvas cursor-crosshair"></canvas>
-          </div>
-          <!-- Compact Legend -->
-          <div class="w-44 shrink-0 flex items-center gap-1.5 text-[11px] bg-[#f2f7f8] px-2.5 py-1.5 rounded-lg border border-[#d5e3e5]">
-            <span id="leg-res-swatch" class="w-3 h-1 rounded-full shrink-0 bg-[#f59e0b]"></span>
-            <span class="text-slate-700 font-medium">Residual</span>
-            <span id="leg-res" class="font-sora font-bold text-[#001d1e] ml-auto tabular-nums">--</span>
-          </div>
-        </div>
-      </div>
-    </section>
-
-  </main>
-
-  <!-- =====================================================================
-       ARCGIS MAPS SDK v5.2 ES MODULE APPLICATION LOGIC
-       ===================================================================== -->
-  <script type="module">
-    const [
-      esriConfig,
-      OAuthInfo,
-      IdentityManager,
-      Portal,
-      WebMap,
-      MapView,
-      FeatureLayer,
-      GraphicsLayer,
-      Graphic,
-      Home,
-      Compass,
-      ScaleBar,
-      Legend,
-      Expand
-    ] = await $arcgis.import([
-      "@arcgis/core/config.js",
-      "@arcgis/core/identity/OAuthInfo.js",
-      "@arcgis/core/identity/IdentityManager.js",
-      "@arcgis/core/portal/Portal.js",
-      "@arcgis/core/WebMap.js",
-      "@arcgis/core/views/MapView.js",
-      "@arcgis/core/layers/FeatureLayer.js",
-      "@arcgis/core/layers/GraphicsLayer.js",
-      "@arcgis/core/Graphic.js",
-      "@arcgis/core/widgets/Home.js",
-      "@arcgis/core/widgets/Compass.js",
-      "@arcgis/core/widgets/ScaleBar.js",
-      "@arcgis/core/widgets/Legend.js",
-      "@arcgis/core/widgets/Expand.js"
-    ]);
-
-    // =========================================================================
-    // 1. PORTAL, OAUTH 2.0 & LAYER CONFIGURATION
-    // =========================================================================
-    const PORTAL_URL = "https://gis.esriindonesia.co.id/portal";
-    const PORTAL_APP_ID = "FSBnEtiYWDUxsAkO"; // Keep your 16-character OAuth App ID from Portal Settings -> Registered Info here
-    const WEBMAP_ID = "9532a41dde0c411f9c78f3f032ec115a";
-    const FEATURE_SERVICE_URL = "https://gis.esriindonesia.co.id/server/rest/services/Hosted/Output_Maket_Water_Utilities/FeatureServer/0";
-
-    esriConfig.portalUrl = PORTAL_URL;
-
-    const oauthInfo = new OAuthInfo({
-      appId: PORTAL_APP_ID,
-      portalUrl: PORTAL_URL,
-      popup: false // Full-page redirect flow for Esri Indonesia SSO
+// ---------- Offline preview ----------
+function offlineMode(reason) {
+  S.offline = true; $("auth").remove();
+  $("user").username = "Offline preview"; $("user").fullName = "Preview telemetry";
+  $("pollChip").kind = "warning"; $("pollChip").textContent = "Preview mode"; $("conn").textContent = reason;
+  const now = Date.now(); S.latestMs = now;
+  const rows = [
+    ["WU-RES-001", "Inlet", "Branch A", 652.03, "NORMAL"], ["WU-RES-004", "Customer", "Branch A", 326.86, "NORMAL"], ["WU-RES-007", "Reservoir Return", "Branch A", 323.34, "NORMAL"],
+    ["WU-RES-002", "Inlet", "Branch B", 651.57, "WARNING"], ["WU-RES-005", "Customer", "Branch B", 260.58, "WARNING"], ["WU-RES-008", "Reservoir Return", "Branch B", 262.54, "WARNING"],
+    ["WU-RES-003", "Inlet", "Branch C", 634.65, "NORMAL"], ["WU-RES-006", "Customer", "Branch C", 316.06, "NORMAL"], ["WU-RES-009", "Reservoir Return", "Branch C", 319.36, "NORMAL"]
+  ];
+  S.devices = {};
+  rows.forEach(([id, role, branch, flow, leak], n) => S.devices[id] = { device_id: id, branch, sensor_role: role, flow_lpm: flow, status: 1, device_state: "NORMAL", leak_status: leak, event_time: now, lat: 32.4045 + n * 1e-4, lng: -117.0795 + (n % 3) * 1e-3 });
+  S.devices["WU-VLV-011"] = { device_id: "WU-VLV-011", branch: "Branch B", device_state: "LEAK", leak_status: "CRITICAL_LEAK", flow_lpm: 0, status: 1, event_time: now };
+  S.devices["WU-RES-010"] = { device_id: "WU-RES-010", branch: "Main System", flow_value: 130037.1, unit: "L", device_state: "WARNING", status: 1, event_time: now };
+  const end = Math.floor(now / 1e4) * 1e4;
+  S.raw = [];
+  for (let s = 0; s < 180; s++) {
+    const t = end - (179 - s) * 1e4, j = Math.sin(s * .25) * 2.4, leak = s >= 120;
+    rows.slice(0, 9).forEach(([id, role, branch, flow, st]) => {
+      const drop = leak && branch === "Branch B" && role !== "Inlet" ? -65 : 0;
+      S.raw.push({ attributes: { branch, sensor_role: role, flow_lpm: flow + drop + j * (role === "Inlet" ? 1 : .5), leak_status: leak && branch === "Branch B" ? "WARNING" : "NORMAL", event_time: t } });
     });
+  }
+  rebuild(); renderAll();
+}
 
-    IdentityManager.registerOAuthInfos([oauthInfo]);
+// ---------- Auth ----------
+async function handleSignedIn(cred) {
+  S.auth = true; S.offline = false;
+  $("user").fullName = cred.userId || "ArcGIS Enterprise user"; $("user").username = "SSO session active";
+  S.tel = new FeatureLayer({ url: FEATURE_SERVICE_URL });
+  initMap(); await fetchLive();
+}
+async function authenticate() {
+  const timer = setTimeout(() => $("auth")?.remove(), 3500);
+  let cred = null;
+  try { cred = await IdentityManager.checkSignInStatus(`${PORTAL_URL}/sharing`); }
+  catch {
+    try { cred = await IdentityManager.getCredential(`${PORTAL_URL}/sharing`); }
+    catch (e) { console.warn("SSO unavailable:", e); clearTimeout(timer); offlineMode("Sign-in cancelled or portal unreachable from this origin."); return; }
+  }
+  clearTimeout(timer); $("auth")?.remove();
+  if (cred) await handleSignedIn(cred);
+}
 
-    function hideAuthOverlay() {
-      const overlay = document.getElementById("auth-overlay");
-      if (overlay) {
-        overlay.style.display = "none";
-        overlay.remove();
-      }
-    }
-
-    function hideMapOverlay() {
-      const mapOverlay = document.getElementById("map-overlay");
-      if (mapOverlay) {
-        mapOverlay.style.display = "none";
-        mapOverlay.remove();
-      }
-    }
-
-    const BRANCH_CONFIG = {
-      "Branch A": {
-        shortTitle: "LEFT BRANCH (A)",
-        inletId: "WU-RES-001",
-        houseId: "WU-RES-004",
-        pipeId: "WU-RES-007",
-        leakValveId: null
-      },
-      "Branch B": {
-        shortTitle: "MIDDLE BRANCH (B)",
-        inletId: "WU-RES-002",
-        houseId: "WU-RES-005",
-        pipeId: "WU-RES-008",
-        leakValveId: "WU-VLV-011"
-      },
-      "Branch C": {
-        shortTitle: "RIGHT BRANCH (C)",
-        inletId: "WU-RES-003",
-        houseId: "WU-RES-006",
-        pipeId: "WU-RES-009",
-        leakValveId: null
-      }
-    };
-
-    const ALL_FLOW_IDS = [
-      "WU-RES-001", "WU-RES-002", "WU-RES-003",
-      "WU-RES-004", "WU-RES-005", "WU-RES-006",
-      "WU-RES-007", "WU-RES-008", "WU-RES-009"
-    ];
-
-    // =========================================================================
-    // 2. APPLICATION STATE
-    // =========================================================================
-    const appState = {
-      isAuthenticated: false,
-      isOfflineFallback: false,
-      selectedBranches: new Set(["Branch A", "Branch B", "Branch C"]),
-      windowMode: "LIVE", // "LIVE" ([now - 30m, now]) or "BURST" ([latestEvent - 30m, latestEvent])
-      countdown: 3,
-      latestDevices: {},
-      latestEventMs: null,
-      raw30MinFeatures: [],
-      historyBuckets: [],
-      simStartLabel: null,
-      hoverIndex: -1,
-      mapView: null,
-      highlightLayer: null,
-      telemetryLayer: null,
-      isFetching: false
-    };
-
-    // =========================================================================
-    // 3. FORMATTING & HYDRAULIC METRIC HELPERS
-    // =========================================================================
-    function fmtDate(ms) {
-      if (!ms) return "--";
-      return new Date(Number(ms)).toLocaleDateString("en-US", {
-        month: "short",
-        day: "2-digit",
-        year: "numeric"
-      });
-    }
-
-    function fmtTime(ms) {
-      if (!ms) return "--:--:--";
-      return new Date(Number(ms)).toTimeString().slice(0, 8);
-    }
-
-    function toSqlTimestamp(ms) {
-      const d = new Date(Number(ms));
-      const pad = n => String(n).padStart(2, "0");
-      return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())} ` +
-             `${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}:${pad(d.getUTCSeconds())}`;
-    }
-
-    function round2(val) {
-      return Math.round((Number(val || 0) + Number.EPSILON) * 100) / 100;
-    }
-
-    const numFormatter = new Intl.NumberFormat("en-US", {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2
+// ---------- Live data ----------
+async function pages(q, max = 18000) {
+  let all = [], start = 0;
+  while (all.length < max) {
+    const c = q.clone(); c.start = start; c.num = 2000; c.cacheHint = false;
+    const res = await S.tel.queryFeatures(c), b = res.features || [];
+    all = all.concat(b);
+    if (!res.exceededTransferLimit || b.length < 2000) break;
+    start += b.length;
+  }
+  return all;
+}
+async function fetchLive() {
+  if (!S.tel || S.busy) return;
+  S.busy = true; $("conn").textContent = "Syncing…";
+  try {
+    const mk = where => { const q = S.tel.createQuery(); q.where = where; q.orderByFields = ["event_time DESC"]; q.outFields = ["*"]; q.returnGeometry = true; q.cacheHint = false; return q; };
+    const lq = mk("1=1"); lq.num = 250;
+    const tq = mk("device_id = 'WU-RES-010'"); tq.num = 1;
+    const [lr, tr] = await Promise.all([S.tel.queryFeatures(lq), S.tel.queryFeatures(tq)]);
+    const map = {}; let maxMs = 0;
+    [...lr.features, ...tr.features].forEach(f => {
+      const a = f.attributes;
+      if (a.device_id && (!map[a.device_id] || Number(a.event_time) > Number(map[a.device_id].event_time))) map[a.device_id] = { ...a, geometry: f.geometry };
+      maxMs = Math.max(maxMs, Number(a.event_time || 0));
     });
-
-    function fmtNum(val) {
-      if (val === null || val === undefined || Number.isNaN(Number(val))) return "--";
-      return numFormatter.format(Number(val));
-    }
-
-    function computeBranchMetrics(branchKey, devices) {
-      const cfg = BRANCH_CONFIG[branchKey];
-      const inletDev = devices[cfg.inletId];
-      const houseDev = devices[cfg.houseId];
-      const pipeDev = devices[cfg.pipeId];
-      const leakDev = cfg.leakValveId ? devices[cfg.leakValveId] : null;
-
-      const hasData = Boolean(inletDev || houseDev || pipeDev);
-      const inlet = inletDev ? round2(inletDev.flow_lpm) : 0;
-      const house = houseDev ? round2(houseDev.flow_lpm) : 0;
-      const pipeEnd = pipeDev ? round2(pipeDev.flow_lpm) : 0;
-      const residual = round2(inlet - (house + pipeEnd));
-      const lossPct = inlet > 0 ? round2((residual / inlet) * 100) : 0;
-
-      const leakActive = Boolean(
-        leakDev &&
-        (String(leakDev.device_state || "").toUpperCase() === "LEAK" ||
-         String(leakDev.leak_status || "").toUpperCase() === "CRITICAL_LEAK")
-      );
-      const warnActive = [inletDev, houseDev, pipeDev].some(
-        d => d && String(d.leak_status || "").toUpperCase() === "WARNING"
-      );
-      const isDeviation = hasData && (leakActive || warnActive || Math.abs(lossPct) > 1.0);
-
-      return {
-        branchKey,
-        shortTitle: cfg.shortTitle,
-        hasData,
-        inlet,
-        house,
-        pipeEnd,
-        residual,
-        lossPct,
-        isDeviation,
-        leakActive
-      };
-    }
-
-    // =========================================================================
-    // 4. WEBMAP INITIALIZATION & SENSOR HIGHLIGHT OVERLAY
-    // =========================================================================
-    async function initMap() {
-      const mapFailsafe = setTimeout(() => {
-        hideMapOverlay();
-      }, 6000);
-
-      try {
-        const portal = new Portal({ url: PORTAL_URL });
-        const webmap = new WebMap({
-          portalItem: {
-            id: WEBMAP_ID,
-            portal
-          }
-        });
-
-        appState.highlightLayer = new GraphicsLayer({
-          title: "Selected Branch Sensors"
-        });
-        webmap.add(appState.highlightLayer);
-
-        const view = new MapView({
-          container: "viewDiv",
-          map: webmap,
-          ui: { components: ["zoom"] }
-        });
-
-        view.ui.add(new Home({ view }), "top-left");
-        view.ui.add(new Compass({ view }), "top-left");
-        view.ui.add(new ScaleBar({ view, unit: "metric" }), "bottom-left");
-
-        const legendExpand = new Expand({
-          view,
-          content: new Legend({ view }),
-          expandTooltip: "Map Legend",
-          expanded: false
-        });
-        view.ui.add(legendExpand, "top-right");
-
-        appState.mapView = view;
-        await view.when();
-        updateMapSelectionGraphics();
-      } catch (mapErr) {
-        console.warn("WebMap load warning:", mapErr);
-      } finally {
-        clearTimeout(mapFailsafe);
-        hideMapOverlay();
-      }
-    }
-
-    function updateMapSelectionGraphics() {
-      if (!appState.highlightLayer) return;
-      appState.highlightLayer.removeAll();
-
-      const graphics = [];
-      Object.entries(BRANCH_CONFIG).forEach(([branchKey, cfg]) => {
-        if (!appState.selectedBranches.has(branchKey)) return;
-
-        [cfg.inletId, cfg.houseId, cfg.pipeId].forEach(devId => {
-          const dev = appState.latestDevices[devId];
-          if (!dev) return;
-
-          const geom = dev.geometry || (
-            dev.lng != null && dev.lat != null
-              ? { type: "point", longitude: Number(dev.lng), latitude: Number(dev.lat) }
-              : null
-          );
-          if (!geom) return;
-
-          const isWarn = String(dev.leak_status || "").toUpperCase() === "WARNING";
-          graphics.push(new Graphic({
-            geometry: geom,
-            symbol: {
-              type: "simple-marker",
-              style: "circle",
-              size: 14,
-              color: isWarn ? [220, 38, 38, 0.35] : [0, 187, 215, 0.35],
-              outline: {
-                color: isWarn ? [220, 38, 38, 1] : [0, 128, 134, 1],
-                width: 2.5
-              }
-            },
-            attributes: {
-              device_id: dev.device_id,
-              name: dev.name,
-              branch: dev.branch,
-              sensor_role: dev.sensor_role,
-              flow_lpm: dev.flow_lpm
-            }
-          }));
-        });
-      });
-
-      appState.highlightLayer.addMany(graphics);
-    }
-
-    // =========================================================================
-    // 5. OFFLINE / SANDBOX PREVIEW FALLBACK
-    // =========================================================================
-    function activateOfflineFallback(reason = "Preview mode (Enterprise Portal unreachable)") {
-      appState.isOfflineFallback = true;
-      hideAuthOverlay();
-      hideMapOverlay();
-
-      const authDot = document.getElementById("hdr-auth-dot");
-      const authUser = document.getElementById("hdr-auth-user");
-      const authSub = document.getElementById("hdr-auth-sub");
-      const pollBadge = document.getElementById("hdr-poll-badge");
-      const pill = document.getElementById("conn-status-pill");
-
-      if (authDot) {
-        authDot.classList.remove("bg-[#00bbd7]");
-        authDot.classList.add("bg-[#f59e0b]");
-      }
-      if (authUser) authUser.textContent = "Preview Telemetry";
-      if (authSub) authSub.textContent = "Offline / Sandbox Mode";
-      if (pollBadge) {
-        pollBadge.textContent = "PREVIEW MODE";
-        pollBadge.className = "hidden sm:inline-flex items-center px-2 py-1 rounded-md text-[10px] font-sora font-bold tracking-wider uppercase bg-[#f59e0b]/25 text-[#fde68a] border border-[#f59e0b]/60";
-      }
-      if (pill) pill.textContent = reason;
-
-      const nowMs = Date.now();
-      appState.latestEventMs = nowMs;
-      appState.latestDevices = {
-        "WU-RES-001": { device_id: "WU-RES-001", name: "Flow Sensor Cabang A", branch: "Branch A", sensor_role: "Inlet", flow_lpm: 652.03, status: 1, device_state: "NORMAL", leak_status: "NORMAL", event_time: nowMs, lat: 32.40506, lng: -117.0791 },
-        "WU-RES-004": { device_id: "WU-RES-004", name: "Flow Sensor Rumah A", branch: "Branch A", sensor_role: "Customer", flow_lpm: 326.86, status: 1, device_state: "NORMAL", leak_status: "NORMAL", event_time: nowMs, lat: 32.40434, lng: -117.0786 },
-        "WU-RES-007": { device_id: "WU-RES-007", name: "Flow Sensor Reservoir A", branch: "Branch A", sensor_role: "Reservoir Return", flow_lpm: 323.34, status: 1, device_state: "NORMAL", leak_status: "NORMAL", event_time: nowMs, lat: 32.40388, lng: -117.0785 },
-        "WU-RES-002": { device_id: "WU-RES-002", name: "Flow Sensor Cabang B", branch: "Branch B", sensor_role: "Inlet", flow_lpm: 651.57, status: 1, device_state: "NORMAL", leak_status: "WARNING", event_time: nowMs, lat: 32.40522, lng: -117.0800 },
-        "WU-RES-005": { device_id: "WU-RES-005", name: "Flow Sensor Rumah B", branch: "Branch B", sensor_role: "Customer", flow_lpm: 260.58, status: 1, device_state: "NORMAL", leak_status: "WARNING", event_time: nowMs, lat: 32.40447, lng: -117.0797 },
-        "WU-RES-008": { device_id: "WU-RES-008", name: "Flow Sensor Reservoir B", branch: "Branch B", sensor_role: "Reservoir Return", flow_lpm: 262.54, status: 1, device_state: "NORMAL", leak_status: "WARNING", event_time: nowMs, lat: 32.40365, lng: -117.0792 },
-        "WU-VLV-011": { device_id: "WU-VLV-011", name: "Keran Bocor", branch: "Branch B", sensor_role: "Leak Valve", flow_lpm: 0, status: 1, device_state: "LEAK", leak_status: "CRITICAL_LEAK", event_time: nowMs, lat: 32.40485, lng: -117.0798 },
-        "WU-RES-003": { device_id: "WU-RES-003", name: "Flow Sensor Cabang C", branch: "Branch C", sensor_role: "Inlet", flow_lpm: 634.65, status: 1, device_state: "NORMAL", leak_status: "NORMAL", event_time: nowMs, lat: 32.40510, lng: -117.0807 },
-        "WU-RES-006": { device_id: "WU-RES-006", name: "Flow Sensor Rumah C", branch: "Branch C", sensor_role: "Customer", flow_lpm: 316.06, status: 1, device_state: "NORMAL", leak_status: "NORMAL", event_time: nowMs, lat: 32.40399, lng: -117.0800 },
-        "WU-RES-009": { device_id: "WU-RES-009", name: "Flow Sensor Reservoir C", branch: "Branch C", sensor_role: "Reservoir Return", flow_lpm: 319.36, status: 1, device_state: "NORMAL", leak_status: "NORMAL", event_time: nowMs, lat: 32.40343, lng: -117.0798 },
-        "WU-RES-010": { device_id: "WU-RES-010", name: "Tank Level Sensor", branch: "Main System", sensor_role: "Tank Level", flow_value: 130037.1, unit: "L", flow_lpm: 0, status: 1, device_state: "WARNING", leak_status: "NORMAL", event_time: nowMs, lat: 32.40417, lng: -117.0780 }
-      };
-
-      const syntheticFeatures = [];
-      const slotSizeMs = 10000;
-      const endBucketMs = Math.floor(nowMs / slotSizeMs) * slotSizeMs;
-      for (let s = 0; s < 180; s++) {
-        const tMs = endBucketMs - (179 - s) * slotSizeMs;
-        const leakOn = s >= 120;
-        const jitter = Math.sin(s * 0.25) * 2.4;
-
-        syntheticFeatures.push(
-          { attributes: { branch: "Branch A", sensor_role: "Inlet", flow_lpm: 652 + jitter, leak_status: "NORMAL", event_time: tMs } },
-          { attributes: { branch: "Branch A", sensor_role: "Customer", flow_lpm: 327 + jitter * 0.5, leak_status: "NORMAL", event_time: tMs } },
-          { attributes: { branch: "Branch A", sensor_role: "Reservoir Return", flow_lpm: 324 + jitter * 0.5, leak_status: "NORMAL", event_time: tMs } },
-          { attributes: { branch: "Branch B", sensor_role: "Inlet", flow_lpm: 651 + jitter, leak_status: leakOn ? "WARNING" : "NORMAL", event_time: tMs } },
-          { attributes: { branch: "Branch B", sensor_role: "Customer", flow_lpm: (leakOn ? 260.5 : 325.5) + jitter * 0.5, leak_status: leakOn ? "WARNING" : "NORMAL", event_time: tMs } },
-          { attributes: { branch: "Branch B", sensor_role: "Reservoir Return", flow_lpm: (leakOn ? 262.5 : 326.0) + jitter * 0.5, leak_status: leakOn ? "WARNING" : "NORMAL", event_time: tMs } },
-          { attributes: { branch: "Branch C", sensor_role: "Inlet", flow_lpm: 635 + jitter, leak_status: "NORMAL", event_time: tMs } },
-          { attributes: { branch: "Branch C", sensor_role: "Customer", flow_lpm: 316 + jitter * 0.5, leak_status: "NORMAL", event_time: tMs } },
-          { attributes: { branch: "Branch C", sensor_role: "Reservoir Return", flow_lpm: 319 + jitter * 0.5, leak_status: "NORMAL", event_time: tMs } }
-        );
-      }
-
-      appState.raw30MinFeatures = syntheticFeatures;
-      rebuildChartBucketsFromSelection();
-      renderAllUI();
-    }
-
-    // =========================================================================
-    // 6. ENTERPRISE SSO AUTHENTICATION HANDLER
-    // =========================================================================
-    async function handleSignedIn(credential) {
-      appState.isAuthenticated = true;
-      appState.isOfflineFallback = false;
-
-      const authDot = document.getElementById("hdr-auth-dot");
-      const authUser = document.getElementById("hdr-auth-user");
-      const authSub = document.getElementById("hdr-auth-sub");
-
-      if (authDot) {
-        authDot.classList.remove("bg-[#f59e0b]");
-        authDot.classList.add("bg-[#00a52c]");
-      }
-      if (authUser) authUser.textContent = credential.userId || "ArcGIS Enterprise User";
-      if (authSub) authSub.textContent = "SSO Session Active";
-
-      appState.telemetryLayer = new FeatureLayer({
-        url: FEATURE_SERVICE_URL
-      });
-
-      initMap();
-      await fetchLiveTelemetry();
-    }
-
-    async function authenticateEnterprise() {
-      // 3.5-second failsafe timer if returning from OAuth redirect or active session so overlay never gets stuck
-      const hasAuthCallback = window.location.hash.includes("access_token") || window.location.search.includes("code=");
-      const failsafeTimer = setTimeout(() => {
-        hideAuthOverlay();
-      }, hasAuthCallback ? 2200 : 3500);
-
-      let credential = null;
-      try {
-        credential = await IdentityManager.checkSignInStatus(`${PORTAL_URL}/sharing`);
-      } catch {
-        try {
-          credential = await IdentityManager.getCredential(`${PORTAL_URL}/sharing`);
-        } catch (authErr) {
-          console.warn("Enterprise SSO authentication unavailable or cancelled:", authErr);
-          activateOfflineFallback("Authentication cancelled or Portal unreachable from current origin.");
-          return;
-        }
-      } finally {
-        clearTimeout(failsafeTimer);
-        hideAuthOverlay();
-      }
-
-      if (credential) {
-        await handleSignedIn(credential);
-      }
-    }
-
-    // =========================================================================
-    // 7. LIVE FEATURESERVER QUERIES (CURRENT STATE + PAGINATED 30-MIN HISTORY)
-    // =========================================================================
-    async function queryAllPages(baseQuery, maxRows = 18000) {
-      let allFeatures = [];
-      let start = 0;
-      const pageSize = 2000;
-
-      while (allFeatures.length < maxRows) {
-        const q = baseQuery.clone();
-        q.start = start;
-        q.num = pageSize;
-        q.cacheHint = false;
-        const res = await appState.telemetryLayer.queryFeatures(q);
-        const batch = res.features || [];
-        allFeatures = allFeatures.concat(batch);
-        if (!res.exceededTransferLimit || batch.length < pageSize) {
-          break;
-        }
-        start += batch.length;
-      }
-      return allFeatures;
-    }
-
-    async function fetchLiveTelemetry() {
-      if (!appState.telemetryLayer || appState.isFetching) return;
-      appState.isFetching = true;
-      const pill = document.getElementById("conn-status-pill");
-      pill.textContent = "Syncing...";
-
-      try {
-        const latestQuery = appState.telemetryLayer.createQuery();
-        latestQuery.where = "1=1";
-        latestQuery.orderByFields = ["event_time DESC"];
-        latestQuery.num = 250;
-        latestQuery.outFields = ["*"];
-        latestQuery.returnGeometry = true;
-        latestQuery.cacheHint = false;
-
-        const tankQuery = appState.telemetryLayer.createQuery();
-        tankQuery.where = "device_id = 'WU-RES-010'";
-        tankQuery.orderByFields = ["event_time DESC"];
-        tankQuery.num = 1;
-        tankQuery.outFields = ["*"];
-        tankQuery.returnGeometry = true;
-        tankQuery.cacheHint = false;
-
-        const [latestRes, tankRes] = await Promise.all([
-          appState.telemetryLayer.queryFeatures(latestQuery),
-          appState.telemetryLayer.queryFeatures(tankQuery)
-        ]);
-
-        const devicesMap = {};
-        let maxEventMs = 0;
-
-        latestRes.features.forEach(feat => {
-          const a = feat.attributes;
-          if (a.device_id && !devicesMap[a.device_id]) {
-            devicesMap[a.device_id] = { ...a, geometry: feat.geometry };
-          }
-          const tMs = Number(a.event_time || 0);
-          if (tMs > maxEventMs) maxEventMs = tMs;
-        });
-
-        if (tankRes.features.length > 0) {
-          const tf = tankRes.features[0];
-          devicesMap["WU-RES-010"] = { ...tf.attributes, geometry: tf.geometry };
-          const tMs = Number(tf.attributes.event_time || 0);
-          if (tMs > maxEventMs) maxEventMs = tMs;
-        }
-
-        appState.latestDevices = devicesMap;
-        appState.latestEventMs = maxEventMs || Date.now();
-
-        // Anchor 30-min query window to live wall-clock [now - 30m, now] or latest stored burst
-        const nowMs = Date.now();
-        const anchorEndMs = appState.windowMode === "BURST" && maxEventMs > 0 ? maxEventMs : nowMs;
-        const startMs = anchorEndMs - 30 * 60 * 1000;
-
-        const histQuery = appState.telemetryLayer.createQuery();
-        histQuery.where = `sensor_role IN ('Inlet', 'Customer', 'Reservoir Return') AND event_time >= TIMESTAMP '${toSqlTimestamp(startMs)}' AND event_time <= TIMESTAMP '${toSqlTimestamp(anchorEndMs + 10000)}'`;
-        histQuery.orderByFields = ["event_time DESC"];
-        histQuery.outFields = ["device_id", "branch", "sensor_role", "flow_lpm", "leak_status", "event_time"];
-        histQuery.returnGeometry = false;
-
-        // Paginate newest-first so current-time readings arrive first without maxRecordCount cutoff
-        const descFeatures = await queryAllPages(histQuery, 18000);
-        appState.raw30MinFeatures = descFeatures.reverse();
-
-        rebuildChartBucketsFromSelection();
-        updateMapSelectionGraphics();
-        renderAllUI();
-
-        const deviceCount = Object.keys(devicesMap).length;
-        const pollBadge = document.getElementById("hdr-poll-badge");
-        if (deviceCount > 0) {
-          pill.textContent = `Live • ${deviceCount} devices`;
-          pollBadge.textContent = "LIVE • 3s";
-          pollBadge.className = "hidden sm:inline-flex items-center px-2 py-1 rounded-md text-[10px] font-sora font-bold tracking-wider uppercase bg-[#00a52c] text-white border border-[#00a52c]";
-        } else {
-          pill.textContent = "Connected • Standby (0 rows)";
-          pollBadge.textContent = "CONNECTED • STANDBY";
-          pollBadge.className = "hidden sm:inline-flex items-center px-2 py-1 rounded-md text-[10px] font-sora font-bold tracking-wider uppercase bg-[#008086]/30 text-[#8bf2ff] border border-[#8bf2ff]/40";
-        }
-      } catch (err) {
-        console.error("Live FeatureServer query failed:", err);
-        pill.textContent = "Connected • Standby";
-        const pollBadge = document.getElementById("hdr-poll-badge");
-        pollBadge.textContent = "CONNECTED • STANDBY";
-      } finally {
-        hideAuthOverlay();
-        appState.isFetching = false;
-      }
-    }
-
-    function rebuildChartBucketsFromSelection() {
-      const selected = appState.selectedBranches;
-      const bucketMap = {};
-      let firstLeakLabel = null;
-
-      const nowMs = Date.now();
-      const anchorEndMs = (appState.windowMode === "BURST" && appState.latestEventMs)
-        ? appState.latestEventMs
-        : nowMs;
-
-      // 180 aligned 10-second slots ending strictly at floor(anchorEndMs, 10s)
-      const slotSizeMs = 10000;
-      const totalSlots = 180;
-      const endBucketMs = Math.floor(anchorEndMs / slotSizeMs) * slotSizeMs;
-      const startBucketMs = endBucketMs - (totalSlots - 1) * slotSizeMs;
-
-      for (let s = 0; s < totalSlots; s++) {
-        const bMs = startBucketMs + s * slotSizeMs;
-        bucketMap[bMs] = {
-          ms: bMs,
-          t: fmtTime(bMs),
-          byBranch: {},
-          warn: false,
-          hasObs: false
-        };
-      }
-
-      appState.raw30MinFeatures.forEach(feat => {
-        const a = feat.attributes;
-        if (!selected.has(a.branch)) return;
-
-        const tMs = Number(a.event_time || 0);
-        if (!tMs) return;
-
-        const bMs = Math.floor(tMs / slotSizeMs) * slotSizeMs;
-        if (!bucketMap[bMs]) return;
-
-        bucketMap[bMs].hasObs = true;
-        if (!bucketMap[bMs].byBranch[a.branch]) {
-          bucketMap[bMs].byBranch[a.branch] = { i: null, h: null, p: null };
-        }
-
-        const role = String(a.sensor_role || "").toLowerCase();
-        const val = Number(a.flow_lpm || 0);
-        if (role === "inlet") bucketMap[bMs].byBranch[a.branch].i = val;
-        else if (role === "customer") bucketMap[bMs].byBranch[a.branch].h = val;
-        else if (role === "reservoir return") bucketMap[bMs].byBranch[a.branch].p = val;
-
-        if (String(a.leak_status || "").toUpperCase() === "WARNING") {
-          bucketMap[bMs].warn = true;
-        }
-      });
-
-      const lastBranchVals = {
-        "Branch A": { i: null, h: null, p: null },
-        "Branch B": { i: null, h: null, p: null },
-        "Branch C": { i: null, h: null, p: null }
-      };
-
-      const buckets = [];
-      let lastObsSlotIdx = -1;
-
-      for (let s = 0; s < totalSlots; s++) {
-        const bMs = startBucketMs + s * slotSizeMs;
-        const b = bucketMap[bMs];
-        if (b.hasObs) lastObsSlotIdx = s;
-
-        let sumI = 0, sumH = 0, sumP = 0;
-        let anyObservedYet = false;
-
-        selected.forEach(bKey => {
-          const obs = b.byBranch[bKey];
-          if (obs) {
-            if (obs.i !== null) lastBranchVals[bKey].i = obs.i;
-            if (obs.h !== null) lastBranchVals[bKey].h = obs.h;
-            if (obs.p !== null) lastBranchVals[bKey].p = obs.p;
-          }
-          if (lastBranchVals[bKey].i !== null) {
-            anyObservedYet = true;
-            sumI += lastBranchVals[bKey].i;
-            sumH += lastBranchVals[bKey].h || 0;
-            sumP += lastBranchVals[bKey].p || 0;
-          }
-        });
-
-        const isTrailingGap = lastObsSlotIdx >= 0 && s > lastObsSlotIdx + 1;
-        const hasValues = anyObservedYet && sumI > 0 && !isTrailingGap;
-        const res = hasValues ? round2(sumI - (sumH + sumP)) : null;
-
-        if (hasValues && !firstLeakLabel && (b.warn || Math.abs(res) > 15)) {
-          firstLeakLabel = b.t;
-        }
-
-        buckets.push({
-          ms: bMs,
-          t: b.t,
-          hasValues,
-          i: hasValues ? round2(sumI) : null,
-          h: hasValues ? round2(sumH) : null,
-          p: hasValues ? round2(sumP) : null,
-          r: res
-        });
-      }
-
-      appState.historyBuckets = buckets;
-      appState.simStartLabel = firstLeakLabel;
-      updateLatencyBadge();
-    }
-
-    function updateLatencyBadge() {
-      const badge = document.getElementById("chart-latency-badge");
-      if (!badge) return;
-
-      if (appState.windowMode === "BURST") {
-        badge.textContent = appState.latestEventMs
-          ? `Stored Burst • Ends ${fmtTime(appState.latestEventMs)}`
-          : "Stored Burst";
-        badge.className = "px-2 py-0.5 rounded text-[10px] font-sora font-semibold bg-[#008086]/35 text-[#8bf2ff] border border-[#8bf2ff]/40 tabular-nums";
-        return;
-      }
-
-      if (!appState.latestEventMs) {
-        badge.textContent = "Live Window • Awaiting packets";
-        return;
-      }
-
-      const lagSec = Math.max(0, Math.round((Date.now() - appState.latestEventMs) / 1000));
-      if (lagSec <= 15) {
-        badge.textContent = `Live Now • Lag: ${lagSec}s`;
-        badge.className = "px-2 py-0.5 rounded text-[10px] font-sora font-semibold bg-[#00a52c]/25 text-[#8bf2ff] border border-[#00a52c]/60 tabular-nums";
-      } else {
-        badge.textContent = `Stream idle • Last packet ${fmtTime(appState.latestEventMs)}`;
-        badge.className = "px-2 py-0.5 rounded text-[10px] font-sora font-semibold bg-[#f59e0b]/25 text-[#fde68a] border border-[#f59e0b]/60 tabular-nums";
-      }
-    }
-
-    // =========================================================================
-    // 8. UI RENDERERS
-    // =========================================================================
-    function renderAllUI() {
-      const devices = appState.latestDevices;
-      const branchMetrics = {
-        "Branch A": computeBranchMetrics("Branch A", devices),
-        "Branch B": computeBranchMetrics("Branch B", devices),
-        "Branch C": computeBranchMetrics("Branch C", devices)
-      };
-
-      renderHeaderAndStatus(devices, branchMetrics);
-      renderBranchCards(branchMetrics);
-      renderRightPanels(devices, branchMetrics);
-      renderCharts();
-    }
-
-    function renderHeaderAndStatus(devices, branchMetrics) {
-      const latestStr = fmtTime(appState.latestEventMs);
-      const now = new Date();
-
-      document.getElementById("hdr-date").textContent = fmtDate(now.getTime());
-      document.getElementById("hdr-time").textContent = now.toTimeString().slice(0, 8);
-      document.getElementById("strip-latest-event").textContent = latestStr;
-      document.getElementById("strip-last-sync").textContent = now.toTimeString().slice(0, 8);
-
-      let freshCount = 0;
-      ALL_FLOW_IDS.forEach(id => {
-        const d = devices[id];
-        if (d && Number(d.status) === 1 && String(d.device_state).toUpperCase() !== "SENSOR_OFFLINE") {
-          freshCount += 1;
-        }
-      });
-      document.getElementById("strip-fresh-count").textContent = `${freshCount} / ${ALL_FLOW_IDS.length}`;
-
-      const deviating = Object.values(branchMetrics).filter(b => b.isDeviation);
-      const anyData = Object.values(branchMetrics).some(b => b.hasData);
-
-      const banner = document.getElementById("alert-banner");
-      const bannerIcon = document.getElementById("alert-badge-icon");
-      const bannerTitle = document.getElementById("alert-banner-title");
-      const bannerSub = document.getElementById("alert-banner-sub");
-
-      if (!anyData) return;
-
-      if (deviating.length > 0) {
-        const d = deviating[0];
-        banner.className = "mx-4 mt-2 rounded-lg px-3.5 py-1.5 border transition-colors flex items-center justify-between gap-2 bg-[#fffbeb] border-[#f59e0b]/70 shrink-0";
-        bannerIcon.className = "w-6 h-6 rounded-md bg-[#f59e0b] text-white flex items-center justify-center shrink-0";
-        bannerIcon.innerHTML = `<calcite-icon icon="exclamation-mark-triangle" scale="s"></calcite-icon>`;
-        bannerTitle.className = "font-sora text-[#9a3412] font-bold tracking-wide";
-        bannerTitle.textContent = `${d.shortTitle} — FLOW DEVIATION`;
-        bannerSub.textContent = `• Measured imbalance detected (${fmtNum(d.residual)} LPM / ${fmtNum(d.lossPct)}%) • Verify network status.`;
-      } else {
-        banner.className = "mx-4 mt-2 rounded-lg px-3.5 py-1.5 border transition-colors flex items-center justify-between gap-2 bg-[#ecfdf5] border-[#00a52c]/50 shrink-0";
-        bannerIcon.className = "w-6 h-6 rounded-md bg-[#00a52c] text-white flex items-center justify-center shrink-0";
-        bannerIcon.innerHTML = `<calcite-icon icon="check" scale="s"></calcite-icon>`;
-        bannerTitle.className = "font-sora text-[#065f46] font-bold tracking-wide";
-        bannerTitle.textContent = `ALL BRANCHES — BALANCED OPERATION`;
-        bannerSub.textContent = `• All distribution branches operating within normal hydraulic balance.`;
-      }
-    }
-
-    function renderBranchCards(branchMetrics) {
-      const container = document.getElementById("branch-cards-container");
-      const keys = ["Branch A", "Branch B", "Branch C"];
-
-      container.innerHTML = keys.map(key => {
-        const m = branchMetrics[key];
-        const isSelected = appState.selectedBranches.has(key);
-        const dev = m.isDeviation;
-
-        const cardClasses = [
-          "branch-kpi-card",
-          isSelected ? "is-selected" : "",
-          dev ? "is-deviation" : ""
-        ].join(" ");
-
-        const badgeStyle = !m.hasData
-          ? "background-color: #64748b; color: #ffffff;"
-          : dev
-            ? "background-color: var(--alert-amber); color: var(--brand-deep-terrain);"
-            : "background-color: var(--brand-land-green); color: #ffffff;";
-        const badgeLabel = !m.hasData ? "WAITING" : dev ? "FLOW DEVIATION" : "BALANCED";
-        const resColor = !m.hasData ? "#001d1e" : dev ? "#dc2626" : "#00a52c";
-        const resSub = m.hasData && dev ? `LPM (${fmtNum(m.lossPct)}%)` : "LPM";
-
-        return `
-          <div data-card-branch="${key}" role="button" tabindex="0" class="${cardClasses}" title="Click to toggle ${m.shortTitle} in Flow History chart">
-            <div class="flex items-center justify-between gap-2 border-b border-[#d5e3e5] pb-1.5 mb-2">
-              <div class="flex items-center gap-2 min-w-0">
-                <span class="w-5 h-5 rounded flex items-center justify-center text-white shrink-0"
-                  style="background-color: ${isSelected ? 'var(--brand-ocean-teal)' : 'var(--brand-deep-terrain)'};">
-                  <calcite-icon icon="urban-model" scale="s"></calcite-icon>
-                </span>
-                <span class="font-sora font-bold text-[#001d1e] text-xs sm:text-sm tracking-wide truncate">
-                  ${m.shortTitle}
-                </span>
-                <span style="${badgeStyle}" class="font-sora text-[9.5px] font-bold px-2 py-0.5 rounded-full tracking-wider shrink-0">
-                  ${badgeLabel}
-                </span>
-              </div>
-              <span class="text-[10px] font-sora font-semibold uppercase px-1.5 py-0.5 rounded ${isSelected ? 'bg-[#008086] text-white' : 'bg-[#f2f7f8] text-slate-500'}">
-                ${isSelected ? 'Charted' : 'Filter'}
-              </span>
-            </div>
-
-            <table class="w-full text-center border-collapse">
-              <tr>
-                <td class="border-r border-[#d5e3e5] w-1/4 px-1">
-                  <div class="text-[11px] font-medium text-slate-600">Inlet</div>
-                  <div class="font-sora text-base sm:text-lg font-bold text-[#001d1e] tabular-nums">${m.hasData ? fmtNum(m.inlet) : "--"}</div>
-                  <div class="text-[10px] font-medium text-slate-500">LPM</div>
-                </td>
-                <td class="border-r border-[#d5e3e5] w-1/4 px-1">
-                  <div class="text-[11px] font-medium text-slate-600">House outlet</div>
-                  <div class="font-sora text-base sm:text-lg font-bold text-[#001d1e] tabular-nums">${m.hasData ? fmtNum(m.house) : "--"}</div>
-                  <div class="text-[10px] font-medium text-slate-500">LPM</div>
-                </td>
-                <td class="border-r border-[#d5e3e5] w-1/4 px-1">
-                  <div class="text-[11px] font-medium text-slate-600">Pipe-end</div>
-                  <div class="font-sora text-base sm:text-lg font-bold text-[#001d1e] tabular-nums">${m.hasData ? fmtNum(m.pipeEnd) : "--"}</div>
-                  <div class="text-[10px] font-medium text-slate-500">LPM</div>
-                </td>
-                <td class="w-1/4 px-1">
-                  <div class="text-[11px] font-semibold" style="color: ${resColor};">Residual</div>
-                  <div class="font-sora text-base sm:text-lg font-bold tabular-nums" style="color: ${resColor};">${m.hasData ? fmtNum(m.residual) : "--"}</div>
-                  <div class="text-[10px] font-semibold" style="color: ${resColor};">${resSub}</div>
-                </td>
-              </tr>
-            </table>
-          </div>
-        `;
-      }).join("");
-
-      container.querySelectorAll("[data-card-branch]").forEach(card => {
-        card.addEventListener("click", () => {
-          toggleBranchSelection(card.getAttribute("data-card-branch"));
-        });
-      });
-    }
-
-    function renderRightPanels(devices, branchMetrics) {
-      // 1. Reservoir • Secondary Telemetry (WU-RES-010)
-      const tank = devices["WU-RES-010"];
-      const tankBadge = document.getElementById("tank-state-badge");
-      const tankVal = document.getElementById("tank-level-val");
-      const tankSub = document.getElementById("tank-level-sub");
-      const tankUpd = document.getElementById("tank-updated");
-
-      if (tank) {
-        const stateStr = String(tank.device_state || "NORMAL").toUpperCase();
-        const offline = Number(tank.status) === 0 || stateStr === "SENSOR_OFFLINE";
-        const unitStr = tank.unit || "L";
-        tankUpd.textContent = fmtTime(tank.event_time);
-
-        if (offline) {
-          tankBadge.style.backgroundColor = "#dc2626";
-          tankBadge.style.color = "#ffffff";
-          tankBadge.textContent = "OFFLINE";
-          tankVal.textContent = "Level unavailable";
-          tankSub.textContent = "Telemetry offline • Check sensor link.";
-        } else if (stateStr === "WARNING") {
-          tankBadge.style.backgroundColor = "var(--alert-amber)";
-          tankBadge.style.color = "var(--brand-deep-terrain)";
-          tankBadge.textContent = "WARNING";
-          tankVal.textContent = `${fmtNum(tank.flow_value)} ${unitStr}`;
-          tankSub.textContent = "State: WARNING • Verify tank threshold.";
-        } else {
-          tankBadge.style.backgroundColor = "var(--brand-land-green)";
-          tankBadge.style.color = "#ffffff";
-          tankBadge.textContent = stateStr;
-          tankVal.textContent = `${fmtNum(tank.flow_value)} ${unitStr}`;
-          tankSub.textContent = "Secondary storage telemetry active.";
-        }
-      }
-
-      // 2. Network Balance (Total across Branch A, B, C)
-      const allBranches = Object.values(branchMetrics);
-      const anyData = allBranches.some(b => b.hasData);
-      if (!anyData) return;
-
-      const totalIn = round2(allBranches.reduce((acc, b) => acc + b.inlet, 0));
-      const totalOut = round2(allBranches.reduce((acc, b) => acc + b.house + b.pipeEnd, 0));
-      const netLoss = round2(totalIn - totalOut);
-      const imbPct = totalIn > 0 ? round2((netLoss / totalIn) * 100) : 0;
-      const m3Day = round2((netLoss * 1440) / 1000);
-
-      document.getElementById("net-total-in").textContent = fmtNum(totalIn);
-      document.getElementById("net-total-out").textContent = fmtNum(totalOut);
-      const netLossEl = document.getElementById("net-est-loss");
-      const netLossLbl = document.getElementById("net-est-loss-lbl");
-      netLossEl.textContent = fmtNum(netLoss);
-
-      if (Math.abs(imbPct) > 1.0) {
-        netLossEl.style.color = "#dc2626";
-        netLossLbl.style.color = "#dc2626";
-      } else {
-        netLossEl.style.color = "var(--brand-land-green)";
-        netLossLbl.style.color = "var(--brand-land-green)";
-      }
-
-      document.getElementById("net-imbalance").textContent = `${fmtNum(imbPct)}%`;
-      document.getElementById("net-m3-footer").innerHTML = `${fmtNum(m3Day)} m&sup3;/day equivalent if current loss persists.`;
-    }
-
-    // =========================================================================
-    // 9. FULL-WIDTH SYNCHRONIZED HIGH-DPI HTML5 CANVAS CHARTS (LAST 30 MIN)
-    // =========================================================================
-    function renderCharts() {
-      const hist = appState.historyBuckets;
-      const flowWrap = document.getElementById("flow-canvas-wrap");
-      const resWrap = document.getElementById("res-canvas-wrap");
-      const canvasFlow = document.getElementById("canvas-flow-chart");
-      const canvasRes = document.getElementById("canvas-res-chart");
-
-      const dpr = window.devicePixelRatio || 1;
-      const W1 = Math.max(300, Math.floor(flowWrap.clientWidth || 900));
-      const H1 = Math.max(70, Math.floor(flowWrap.clientHeight || 110));
-      const W2 = Math.max(300, Math.floor(resWrap.clientWidth || 900));
-      const H2 = Math.max(60, Math.floor(resWrap.clientHeight || 90));
-
-      canvasFlow.width = W1 * dpr;
-      canvasFlow.height = H1 * dpr;
-      canvasRes.width = W2 * dpr;
-      canvasRes.height = H2 * dpr;
-
-      const ctx1 = canvasFlow.getContext("2d");
-      const ctx2 = canvasRes.getContext("2d");
-      ctx1.scale(dpr, dpr);
-      ctx2.scale(dpr, dpr);
-
-      ctx1.clearRect(0, 0, W1, H1);
-      ctx2.clearRect(0, 0, W2, H2);
-
-      const validPts = (hist || []).filter(d => d.hasValues);
-
-      if (!hist || hist.length < 2) {
-        document.getElementById("leg-inlet").textContent = "--";
-        document.getElementById("leg-house").textContent = "--";
-        document.getElementById("leg-pipe").textContent  = "--";
-        document.getElementById("leg-res").textContent   = "--";
-        return;
-      }
-
-      const latestPt = validPts.length > 0 ? validPts[validPts.length - 1] : null;
-      document.getElementById("leg-inlet").textContent = latestPt ? fmtNum(latestPt.i) : "--";
-      document.getElementById("leg-house").textContent = latestPt ? fmtNum(latestPt.h) : "--";
-      document.getElementById("leg-pipe").textContent  = latestPt ? fmtNum(latestPt.p) : "--";
-      document.getElementById("leg-res").textContent   = latestPt ? fmtNum(latestPt.r) : "--";
-
-      const isHighRes = latestPt ? Math.abs(latestPt.r) > 10 : false;
-      document.getElementById("leg-res-swatch").style.backgroundColor = isHighRes ? "#dc2626" : "#f59e0b";
-
-      const padL = 54, padR = 26, padT1 = 12, padB1 = 18;
-      const plotW = W1 - padL - padR;
-      const plotH1 = H1 - padT1 - padB1;
-      const getX = idx => padL + (idx / (hist.length - 1)) * plotW;
-
-      const simIdx = appState.simStartLabel ? hist.findIndex(d => d.t === appState.simStartLabel) : -1;
-      const simX = simIdx >= 0 ? getX(simIdx) : null;
-
-      // --- TOP FLOW CHART ---
-      const allFlowVals = validPts.flatMap(d => [d.i, d.h, d.p]);
-      const maxFlow = allFlowVals.length > 0
-        ? Math.max(100, Math.ceil(Math.max(...allFlowVals) / 100) * 100)
-        : 800;
-      const getY1 = v => padT1 + plotH1 - (v / maxFlow) * plotH1;
-
-      const yTicks1 = [0, Math.round(maxFlow * 0.5), maxFlow];
-      ctx1.font = "600 9.5px 'Plus Jakarta Sans', sans-serif";
-      ctx1.textAlign = "right";
-      ctx1.textBaseline = "middle";
-
-      yTicks1.forEach(v => {
-        const y = getY1(v);
-        ctx1.strokeStyle = "#d5e3e5";
-        ctx1.lineWidth = 1;
-        ctx1.beginPath();
-        ctx1.moveTo(padL, y);
-        ctx1.lineTo(W1 - padR, y);
-        ctx1.stroke();
-
-        ctx1.fillStyle = "#64748b";
-        ctx1.fillText(String(v), padL - 7, y);
-      });
-
-      // Y-Axis Title
-      ctx1.save();
-      ctx1.translate(12, padT1 + plotH1 / 2);
-      ctx1.rotate(-Math.PI / 2);
-      ctx1.fillStyle = "#001d1e";
-      ctx1.font = "700 9.5px 'Plus Jakarta Sans', sans-serif";
-      ctx1.textAlign = "center";
-      ctx1.fillText("Flow (LPM)", 0, 0);
-      ctx1.restore();
-
-      // X-Axis Labels (Every 5 minutes across the 30-min rolling window)
-      const xStep = 30; // 30 * 10s = 5 minutes
-      ctx1.fillStyle = "#64748b";
-      ctx1.font = "600 9.5px 'Plus Jakarta Sans', sans-serif";
-      ctx1.textAlign = "center";
-      ctx1.textBaseline = "alphabetic";
-      hist.forEach((d, idx) => {
-        if (idx % xStep === 0 || idx === hist.length - 1) {
-          const isLast = idx === hist.length - 1;
-          ctx1.fillStyle = isLast && appState.windowMode === "LIVE" ? "#008086" : "#64748b";
-          ctx1.font = isLast ? "700 9.5px 'Plus Jakarta Sans', sans-serif" : "600 9.5px 'Plus Jakarta Sans', sans-serif";
-          ctx1.fillText(d.t, getX(idx), H1 - 3);
-        }
-      });
-
-      // Helper to draw line series with gap support
-      function drawLineSeries(ctx, accessor, color, width, dash = []) {
-        ctx.save();
-        ctx.strokeStyle = color;
-        ctx.lineWidth = width;
-        ctx.lineJoin = "round";
-        ctx.setLineDash(dash);
-        ctx.beginPath();
-        let penDown = false;
-        hist.forEach((d, idx) => {
-          const val = accessor(d);
-          if (!d.hasValues || val === null || val === undefined) {
-            penDown = false;
-            return;
-          }
-          const x = getX(idx);
-          const y = getY1(val);
-          if (!penDown) {
-            ctx.moveTo(x, y);
-            penDown = true;
-          } else {
-            ctx.lineTo(x, y);
-          }
-        });
-        ctx.stroke();
-        ctx.restore();
-      }
-
-      drawLineSeries(ctx1, d => d.i, "#008086", 2.2);
-      drawLineSeries(ctx1, d => d.h, "#00bbd7", 2.0);
-      drawLineSeries(ctx1, d => d.p, "#001d1e", 2.0, [4, 2]);
-
-      if (simX !== null) {
-        ctx1.save();
-        ctx1.strokeStyle = "#dc2626";
-        ctx1.lineWidth = 1.5;
-        ctx1.setLineDash([4, 3]);
-        ctx1.beginPath();
-        ctx1.moveTo(simX, padT1);
-        ctx1.lineTo(simX, H1 - padB1);
-        ctx1.stroke();
-        ctx1.restore();
-      }
-
-      // Live Right-Edge Cursor ("NOW")
-      const rightEdgeX = getX(hist.length - 1);
-      if (appState.windowMode === "LIVE") {
-        ctx1.save();
-        ctx1.strokeStyle = "#00a52c";
-        ctx1.lineWidth = 1.5;
-        ctx1.beginPath();
-        ctx1.moveTo(rightEdgeX, padT1);
-        ctx1.lineTo(rightEdgeX, H1 - padB1);
-        ctx1.stroke();
-        ctx1.fillStyle = "#00a52c";
-        ctx1.font = "700 8.5px 'Sora', sans-serif";
-        ctx1.textAlign = "right";
-        ctx1.fillText("NOW", rightEdgeX - 4, padT1 + 9);
-        ctx1.restore();
-      }
-
-      if (validPts.length === 0) {
-        ctx1.fillStyle = "#64748b";
-        ctx1.font = "500 11.5px 'Plus Jakarta Sans', sans-serif";
-        ctx1.textAlign = "center";
-        ctx1.fillText(
-          "No sensor packets in the last 30 minutes • Click 'Window: Live Now' to inspect latest stored burst",
-          W1 / 2,
-          padT1 + plotH1 / 2
-        );
-      }
-
-      // --- BOTTOM RESIDUAL CHART ---
-      const padT2 = 8, padB2 = 18;
-      const plotH2 = H2 - padT2 - padB2;
-      const rVals = validPts.map(d => d.r);
-      const minR = rVals.length > 0 ? Math.min(0, Math.floor(Math.min(...rVals) / 10) * 10) : 0;
-      const maxR = rVals.length > 0 ? Math.max(5, Math.ceil(Math.max(...rVals) / 10) * 10) : 20;
-      const getY2 = v => padT2 + plotH2 - ((v - minR) / (maxR - minR)) * plotH2;
-
-      const yTicks2 = [minR, 0, maxR].filter((v, i, arr) => arr.indexOf(v) === i);
-      ctx2.font = "600 9.5px 'Plus Jakarta Sans', sans-serif";
-      ctx2.textAlign = "right";
-      ctx2.textBaseline = "middle";
-
-      yTicks2.forEach(v => {
-        const y = getY2(v);
-        const isZero = v === 0;
-        ctx2.save();
-        ctx2.strokeStyle = isZero ? "#94a3b8" : "#d5e3e5";
-        ctx2.lineWidth = 1;
-        if (isZero) ctx2.setLineDash([3, 3]);
-        ctx2.beginPath();
-        ctx2.moveTo(padL, y);
-        ctx2.lineTo(W2 - padR, y);
-        ctx2.stroke();
-        ctx2.restore();
-
-        ctx2.fillStyle = "#64748b";
-        ctx2.fillText(String(v), padL - 7, y);
-      });
-
-      ctx2.save();
-      ctx2.translate(12, padT2 + plotH2 / 2);
-      ctx2.rotate(-Math.PI / 2);
-      ctx2.fillStyle = "#001d1e";
-      ctx2.font = "700 9.5px 'Plus Jakarta Sans', sans-serif";
-      ctx2.textAlign = "center";
-      ctx2.fillText("Residual", 0, 0);
-      ctx2.restore();
-
-      ctx2.textAlign = "center";
-      ctx2.textBaseline = "alphabetic";
-      hist.forEach((d, idx) => {
-        if (idx % xStep === 0 || idx === hist.length - 1) {
-          const isLast = idx === hist.length - 1;
-          ctx2.fillStyle = isLast && appState.windowMode === "LIVE" ? "#008086" : "#64748b";
-          ctx2.font = isLast ? "700 9.5px 'Plus Jakarta Sans', sans-serif" : "600 9.5px 'Plus Jakarta Sans', sans-serif";
-          ctx2.fillText(d.t, getX(idx), H2 - 3);
-        }
-      });
-
-      const lineColorR = isHighRes ? "#dc2626" : "#f59e0b";
-      const zeroY = getY2(0);
-
-      // Residual line with gap support
-      ctx2.save();
-      ctx2.strokeStyle = lineColorR;
-      ctx2.lineWidth = 2.2;
-      ctx2.lineJoin = "round";
-      ctx2.beginPath();
-      let resPenDown = false;
-      hist.forEach((d, idx) => {
-        if (!d.hasValues || d.r === null || d.r === undefined) {
-          resPenDown = false;
-          return;
-        }
-        const x = getX(idx);
-        const y = getY2(d.r);
-        if (!resPenDown) {
-          ctx2.moveTo(x, y);
-          resPenDown = true;
-        } else {
-          ctx2.lineTo(x, y);
-        }
-      });
-      ctx2.stroke();
-      ctx2.restore();
-
-      if (simX !== null) {
-        ctx2.save();
-        ctx2.strokeStyle = "#dc2626";
-        ctx2.lineWidth = 1.5;
-        ctx2.setLineDash([4, 3]);
-        ctx2.beginPath();
-        ctx2.moveTo(simX, padT2);
-        ctx2.lineTo(simX, H2 - padB2);
-        ctx2.stroke();
-        ctx2.restore();
-      }
-
-      if (appState.windowMode === "LIVE") {
-        ctx2.save();
-        ctx2.strokeStyle = "#00a52c";
-        ctx2.lineWidth = 1.5;
-        ctx2.beginPath();
-        ctx2.moveTo(rightEdgeX, padT2);
-        ctx2.lineTo(rightEdgeX, H2 - padB2);
-        ctx2.stroke();
-        ctx2.restore();
-      }
-
-      // Draw Hover Crosshair & Active Markers if hovering
-      if (appState.hoverIndex >= 0 && appState.hoverIndex < hist.length) {
-        const idx = appState.hoverIndex;
-        const pt = hist[idx];
-        const cx = getX(idx);
-
-        // Crosshairs
-        [
-          [ctx1, padT1, H1 - padB1],
-          [ctx2, padT2, H2 - padB2]
-        ].forEach(([c, topY, botY]) => {
-          c.save();
-          c.strokeStyle = "#008086";
-          c.lineWidth = 1.2;
-          c.setLineDash([2, 2]);
-          c.beginPath();
-          c.moveTo(cx, topY);
-          c.lineTo(cx, botY);
-          c.stroke();
-          c.restore();
-        });
-
-        if (pt.hasValues) {
-          function drawDot(c, x, y, fill) {
-            c.save();
-            c.fillStyle = fill;
-            c.strokeStyle = "#ffffff";
-            c.lineWidth = 1.5;
-            c.beginPath();
-            c.arc(x, y, 3.8, 0, Math.PI * 2);
-            c.fill();
-            c.stroke();
-            c.restore();
-          }
-
-          drawDot(ctx1, cx, getY1(pt.i), "#008086");
-          drawDot(ctx1, cx, getY1(pt.h), "#00bbd7");
-          drawDot(ctx1, cx, getY1(pt.p), "#001d1e");
-          drawDot(ctx2, cx, getY2(pt.r), lineColorR);
-        }
-      }
-    }
-
-    function bindCanvasHover(canvasEl) {
-      function onMove(evt) {
-        const hist = appState.historyBuckets;
-        if (!hist || hist.length < 2) return;
-
-        const rect = canvasEl.getBoundingClientRect();
-        const clientX = evt.touches ? evt.touches[0].clientX : evt.clientX;
-        const relX = clientX - rect.left;
-        const padL = 54, padR = 26;
-        const plotW = Math.max(1, rect.width - padL - padR);
-        const clampedX = Math.max(padL, Math.min(rect.width - padR, relX));
-        const idx = Math.round(((clampedX - padL) / plotW) * (hist.length - 1));
-
-        appState.hoverIndex = idx;
-        renderCharts();
-
-        const pt = hist[idx];
-        if (!pt) return;
-
-        const tt = document.getElementById("chart-tooltip");
-        const wrapRect = document.getElementById("charts-container").getBoundingClientRect();
-        const selLabel = appState.selectedBranches.size === 3
-          ? "All Branches"
-          : Array.from(appState.selectedBranches).join(" + ");
-
-        document.getElementById("tt-timestamp").textContent = `${pt.t} • ${selLabel}`;
-        document.getElementById("tt-inlet").textContent = pt.hasValues ? `${fmtNum(pt.i)} LPM` : "No packet";
-        document.getElementById("tt-house").textContent = pt.hasValues ? `${fmtNum(pt.h)} LPM` : "No packet";
-        document.getElementById("tt-pipe").textContent = pt.hasValues ? `${fmtNum(pt.p)} LPM` : "No packet";
-        document.getElementById("tt-residual").textContent = pt.hasValues ? `${fmtNum(pt.r)} LPM` : "--";
-
-        tt.classList.remove("hidden");
-        const leftOffset = Math.min(wrapRect.width - 210, Math.max(12, clientX - wrapRect.left + 14));
-        tt.style.left = `${leftOffset}px`;
-        tt.style.top = "6px";
-      }
-
-      function onLeave() {
-        appState.hoverIndex = -1;
-        renderCharts();
-        document.getElementById("chart-tooltip").classList.add("hidden");
-      }
-
-      canvasEl.addEventListener("mousemove", onMove);
-      canvasEl.addEventListener("touchmove", onMove, { passive: true });
-      canvasEl.addEventListener("mouseleave", onLeave);
-      canvasEl.addEventListener("touchend", onLeave);
-    }
-
-    // =========================================================================
-    // 10. MULTI-SELECT BRANCH CONTROLS & EVENT LISTENERS
-    // =========================================================================
-    function syncBranchPillsUI() {
-      const allSelected = appState.selectedBranches.size === 3;
-      document.getElementById("pill-all").classList.toggle("active", allSelected);
-
-      ["Branch A", "Branch B", "Branch C"].forEach(b => {
-        const el = document.getElementById(`pill-${b}`);
-        if (el) el.classList.toggle("active", appState.selectedBranches.has(b));
-      });
-    }
-
-    function toggleBranchSelection(branchKey) {
-      if (branchKey === "ALL") {
-        appState.selectedBranches = new Set(["Branch A", "Branch B", "Branch C"]);
-      } else {
-        if (appState.selectedBranches.has(branchKey)) {
-          if (appState.selectedBranches.size > 1) {
-            appState.selectedBranches.delete(branchKey);
-          }
-        } else {
-          appState.selectedBranches.add(branchKey);
-        }
-      }
-      syncBranchPillsUI();
-      rebuildChartBucketsFromSelection();
-      updateMapSelectionGraphics();
-      renderAllUI();
-    }
-
-    document.querySelectorAll(".branch-pill").forEach(btn => {
-      btn.addEventListener("click", () => {
-        toggleBranchSelection(btn.getAttribute("data-branch"));
-      });
+    S.devices = map; S.latestMs = maxMs || Date.now();
+    const end = S.mode === "BURST" && maxMs ? maxMs : Date.now();
+    const hq = S.tel.createQuery();
+    hq.where = `sensor_role IN ('Inlet','Customer','Reservoir Return') AND event_time >= TIMESTAMP '${sqlTs(end - 18e5)}' AND event_time <= TIMESTAMP '${sqlTs(end + 1e4)}'`;
+    hq.orderByFields = ["event_time DESC"]; hq.outFields = ["device_id", "branch", "sensor_role", "flow_lpm", "leak_status", "event_time"]; hq.returnGeometry = false;
+    S.raw = (await pages(hq)).reverse();
+    rebuild(); drawSensors(); renderAll();
+    const n = Object.keys(map).length;
+    $("conn").textContent = n ? `Live · ${n} devices` : "Connected · standby (0 rows)";
+    $("pollChip").kind = n ? "success" : "brand"; $("pollChip").textContent = n ? "Live · 3 s" : "Standby";
+  } catch (e) { console.error(e); $("conn").textContent = "Connected · standby"; $("pollChip").kind = "brand"; $("pollChip").textContent = "Standby"; }
+  finally { $("auth")?.remove(); S.busy = false; }
+}
+
+// 180 aligned 10 s slots; last known value carried forward until the stream stops
+function rebuild() {
+  const slot = 1e4, total = 180;
+  const anchor = S.mode === "BURST" && S.latestMs ? S.latestMs : Date.now();
+  const endB = Math.floor(anchor / slot) * slot, startB = endB - (total - 1) * slot;
+  const map = {};
+  for (let s = 0; s < total; s++) { const ms = startB + s * slot; map[ms] = { ms, t: fmtTime(ms), by: {}, warn: false, obs: false }; }
+  S.raw.forEach(({ attributes: a }) => {
+    if (!S.sel.has(a.branch)) return;
+    const ms = Math.floor(Number(a.event_time || 0) / slot) * slot, b = map[ms]; if (!b) return;
+    b.obs = true; const o = b.by[a.branch] ||= { i: null, h: null, p: null };
+    const role = String(a.sensor_role || "").toLowerCase(), v = Number(a.flow_lpm || 0);
+    if (role === "inlet") o.i = v; else if (role === "customer") o.h = v; else if (role === "reservoir return") o.p = v;
+    if (String(a.leak_status || "").toUpperCase() === "WARNING") b.warn = true;
+  });
+  const last = Object.fromEntries(KEYS.map(k => [k, { i: null, h: null, p: null }]));
+  const out = []; let lastObs = -1, simLabel = null;
+  for (let s = 0; s < total; s++) {
+    const b = map[startB + s * slot]; if (b.obs) lastObs = s;
+    let I = 0, H = 0, P = 0, seen = false;
+    S.sel.forEach(k => {
+      const o = b.by[k]; if (o) for (const f of ["i", "h", "p"]) if (o[f] !== null) last[k][f] = o[f];
+      if (last[k].i !== null) { seen = true; I += last[k].i; H += last[k].h || 0; P += last[k].p || 0; }
     });
+    const ok = seen && I > 0 && !(lastObs >= 0 && s > lastObs + 1);
+    const r = ok ? r2(I - (H + P)) : null;
+    if (ok && !simLabel && (b.warn || Math.abs(r) > 15)) simLabel = b.t;
+    out.push({ ms: b.ms, t: b.t, ok, i: ok ? r2(I) : null, h: ok ? r2(H) : null, p: ok ? r2(P) : null, r });
+  }
+  S.hist = out; S.simLabel = simLabel; lag();
+}
 
-    document.getElementById("btn-zoom-sensors").addEventListener("click", () => {
-      if (appState.mapView && appState.highlightLayer && appState.highlightLayer.graphics.length > 0) {
-        appState.mapView.goTo({
-          target: appState.highlightLayer.graphics.toArray(),
-          zoom: 19
-        }, { duration: 600 }).catch(() => {});
-      }
-    });
+function lag() {
+  const c = $("lagChip");
+  if (S.mode === "BURST") { c.kind = "brand"; c.textContent = S.latestMs ? `Stored burst · ends ${fmtTime(S.latestMs)}` : "Stored burst"; return; }
+  if (!S.latestMs) { c.kind = "neutral"; c.textContent = "Live window · awaiting packets"; return; }
+  const s = Math.max(0, Math.round((Date.now() - S.latestMs) / 1000));
+  c.kind = s <= 15 ? "success" : "warning";
+  c.textContent = s <= 15 ? `Live now · lag ${s}s` : `Stream idle · last packet ${fmtTime(S.latestMs)}`;
+}
 
-    document.getElementById("btn-manual-refresh").addEventListener("click", () => {
-      appState.countdown = 3;
-      if (appState.isAuthenticated) {
-        fetchLiveTelemetry();
-      } else if (!appState.isOfflineFallback) {
-        authenticateEnterprise();
-      } else {
-        activateOfflineFallback();
-      }
-    });
+// ---------- Renderers ----------
+function renderAll() {
+  const bm = Object.fromEntries(KEYS.map(k => [k, metrics(k, S.devices)]));
+  const now = new Date();
+  $("latest").textContent = fmtTime(S.latestMs); $("sync").textContent = fmtTime(now);
+  const fresh = FLOW_IDS.filter(id => { const d = S.devices[id]; return d && Number(d.status) === 1 && String(d.device_state).toUpperCase() !== "SENSOR_OFFLINE"; }).length;
+  $("fresh").textContent = `${fresh} / ${FLOW_IDS.length}`;
+  banner(bm); cards(bm); side(bm); charts();
+}
 
-    document.getElementById("btn-window-mode").addEventListener("click", () => {
-      appState.windowMode = appState.windowMode === "LIVE" ? "BURST" : "LIVE";
-      document.getElementById("btn-window-mode").textContent =
-        appState.windowMode === "LIVE" ? "Window: Live Now" : "Window: Latest Burst";
-      if (appState.isAuthenticated) {
-        fetchLiveTelemetry();
-      } else {
-        rebuildChartBucketsFromSelection();
-        renderCharts();
-      }
-    });
+function banner(bm) {
+  const all = Object.values(bm), dev = all.filter(b => b.dev);
+  if (!all.some(b => b.hasData)) return;
+  const n = $("banner");
+  if (dev.length) {
+    const d = dev[0]; n.kind = "warning"; n.icon = "exclamation-mark-triangle";
+    $("bTitle").textContent = `${d.title}: flow deviation`;
+    $("bMsg").textContent = `Measured imbalance of ${fmt(d.residual)} LPM (${fmt(d.lossPct)}%). Verify network status.`;
+  } else {
+    n.kind = "success"; n.icon = "check-circle";
+    $("bTitle").textContent = "All branches balanced";
+    $("bMsg").textContent = "All distribution branches are operating within normal hydraulic balance.";
+  }
+}
 
-    bindCanvasHover(document.getElementById("canvas-flow-chart"));
-    bindCanvasHover(document.getElementById("canvas-res-chart"));
+function cards(bm) {
+  $("kpis").innerHTML = KEYS.map(k => {
+    const m = bm[k], sel = S.sel.has(k);
+    const kind = !m.hasData ? "neutral" : m.dev ? "warning" : "success", label = !m.hasData ? "Waiting" : m.dev ? "Flow deviation" : "Balanced";
+    const c = !m.hasData ? "" : m.dev ? "var(--calcite-color-status-danger)" : "var(--calcite-color-status-success)";
+    const v = x => m.hasData ? fmt(x) : "--";
+    return `<calcite-card class="kpi ${sel ? "sel" : ""}" data-b="${k}" title="Click to show or hide ${m.title} in the chart">
+      <div class="kpi-head"><span><calcite-icon icon="water-utility" scale="s"></calcite-icon> ${m.title}</span>
+        <span><calcite-chip scale="s" kind="${kind}">${label}</calcite-chip> <calcite-chip scale="s" appearance="${sel ? "solid" : "outline"}" kind="${sel ? "brand" : "neutral"}">${sel ? "Charted" : "Hidden"}</calcite-chip></span></div>
+      <div class="metrics">
+        <div><small>Inlet</small><b>${v(m.inlet)}</b><small>LPM</small></div>
+        <div><small>House outlet</small><b>${v(m.house)}</b><small>LPM</small></div>
+        <div><small>Pipe-end</small><b>${v(m.pipeEnd)}</b><small>LPM</small></div>
+        <div class="res" style="--c:${c}"><small>Residual</small><b>${v(m.residual)}</b><small>LPM${m.hasData && m.dev ? ` (${fmt(m.lossPct)}%)` : ""}</small></div>
+      </div></calcite-card>`;
+  }).join("");
+}
 
-    // ResizeObserver for Responsive Non-Scrolling High-DPI Canvas Charts
-    const chartResizeObserver = new ResizeObserver(() => {
-      renderCharts();
-    });
-    chartResizeObserver.observe(document.getElementById("charts-container"));
+function side(bm) {
+  const t = S.devices["WU-RES-010"];
+  if (t) {
+    const st = String(t.device_state || "NORMAL").toUpperCase(), off = Number(t.status) === 0 || st === "SENSOR_OFFLINE";
+    $("tankTime").textContent = fmtTime(t.event_time);
+    $("tankChip").kind = off ? "danger" : st === "WARNING" ? "warning" : "success";
+    $("tankChip").textContent = off ? "Offline" : st[0] + st.slice(1).toLowerCase();
+    $("tankVal").textContent = off ? "Level unavailable" : `${fmt(t.flow_value)} ${t.unit || "L"}`;
+    $("tankSub").firstChild.textContent = off ? "Telemetry offline · check sensor link · " : st === "WARNING" ? "Verify tank threshold · " : "Secondary storage active · ";
+    if (!$("tankSub").contains($("tankTime"))) $("tankSub").append($("tankTime"));
+  }
+  const all = Object.values(bm); if (!all.some(b => b.hasData)) return;
+  const tin = r2(all.reduce((a, b) => a + b.inlet, 0)), tout = r2(all.reduce((a, b) => a + b.house + b.pipeEnd, 0));
+  const loss = r2(tin - tout), imb = tin > 0 ? r2(loss / tin * 100) : 0;
+  $("nIn").textContent = fmt(tin); $("nOut").textContent = fmt(tout); $("nLoss").textContent = fmt(loss); $("nImb").textContent = `${fmt(imb)}%`;
+  $("nLoss").style.color = Math.abs(imb) > 1 ? "var(--calcite-color-status-danger)" : "var(--calcite-color-status-success)";
+  $("nM3").textContent = `${fmt(r2(loss * 1440 / 1000))} m³/day equivalent if current loss persists.`;
+}
 
-    // 1-Second Real-Time Header Clock + 3-Second Live Polling Ticker
-    setInterval(() => {
-      const now = new Date();
-      document.getElementById("hdr-date").textContent = fmtDate(now.getTime());
-      document.getElementById("hdr-time").textContent = now.toTimeString().slice(0, 8);
-      updateLatencyBadge();
+// ---------- Canvas charts ----------
+const PAD = { l: 54, r: 20, t: 8, b: 18 };
+function panel(cv, cfg) {
+  const wrap = cv.parentElement, dpr = window.devicePixelRatio || 1;
+  const W = Math.max(300, wrap.clientWidth), H = Math.max(50, wrap.clientHeight);
+  cv.width = W * dpr; cv.height = H * dpr;
+  const ctx = cv.getContext("2d"); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const h = S.hist, pw = W - PAD.l - PAD.r, ph = H - PAD.t - PAD.b;
+  const X = i => PAD.l + i / (h.length - 1) * pw, Y = v => PAD.t + ph - (v - cfg.min) / (cfg.max - cfg.min) * ph;
+  const text = tok("--calcite-color-text-3", "#64748b"), border = tok("--calcite-color-border-3", "#d5e3e5");
+  ctx.font = "600 10px sans-serif"; ctx.textBaseline = "middle"; ctx.textAlign = "right";
+  cfg.ticks.forEach(v => {
+    ctx.save(); ctx.strokeStyle = v === 0 && cfg.min < 0 ? text : border; if (v === 0 && cfg.min < 0) ctx.setLineDash([3, 3]);
+    ctx.beginPath(); ctx.moveTo(PAD.l, Y(v)); ctx.lineTo(W - PAD.r, Y(v)); ctx.stroke(); ctx.restore();
+    ctx.fillStyle = text; ctx.fillText(String(v), PAD.l - 7, Y(v));
+  });
+  ctx.save(); ctx.translate(12, PAD.t + ph / 2); ctx.rotate(-Math.PI / 2); ctx.textAlign = "center"; ctx.fillStyle = tok("--calcite-color-text-1", "#001d1e"); ctx.fillText(cfg.label, 0, 0); ctx.restore();
+  ctx.textAlign = "center"; ctx.textBaseline = "alphabetic";
+  h.forEach((d, i) => { if (i % 30 === 0 || i === h.length - 1) { ctx.fillStyle = i === h.length - 1 && S.mode === "LIVE" ? cfg.nowColor : text; ctx.fillText(d.t, X(i), H - 3); } });
+  cfg.series.forEach(s => {
+    ctx.save(); ctx.strokeStyle = s.color; ctx.lineWidth = 2; ctx.lineJoin = "round"; ctx.setLineDash(s.dash || []); ctx.beginPath();
+    let down = false;
+    h.forEach((d, i) => { const v = s.get(d); if (!d.ok || v == null) { down = false; return; } down ? ctx.lineTo(X(i), Y(v)) : ctx.moveTo(X(i), Y(v)); down = true; });
+    ctx.stroke(); ctx.restore();
+  });
+  const vline = (x, color, dash) => { ctx.save(); ctx.strokeStyle = color; ctx.lineWidth = 1.3; ctx.setLineDash(dash); ctx.beginPath(); ctx.moveTo(x, PAD.t); ctx.lineTo(x, H - PAD.b); ctx.stroke(); ctx.restore(); };
+  const si = S.simLabel ? h.findIndex(d => d.t === S.simLabel) : -1;
+  if (si >= 0) vline(X(si), cfg.danger, [4, 3]);
+  if (S.mode === "LIVE") vline(X(h.length - 1), cfg.nowColor, []);
+  if (S.hover >= 0 && S.hover < h.length) {
+    const d = h[S.hover]; vline(X(S.hover), cfg.brand, [2, 2]);
+    if (d.ok) cfg.series.forEach(s => { ctx.save(); ctx.fillStyle = s.color; ctx.strokeStyle = tok("--calcite-color-foreground-1", "#fff"); ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(X(S.hover), Y(s.get(d)), 3.8, 0, 7); ctx.fill(); ctx.stroke(); ctx.restore(); });
+  }
+}
 
-      if (!appState.isAuthenticated) return;
-      appState.countdown -= 1;
-      if (appState.countdown <= 0) {
-        appState.countdown = 3;
-        fetchLiveTelemetry();
-      }
-      document.getElementById("strip-countdown").textContent = `${appState.countdown}s`;
-    }, 1000);
+function charts() {
+  const h = S.hist; if (!h || h.length < 2) return;
+  const ok = h.filter(d => d.ok), last = ok[ok.length - 1] || null;
+  const brand = tok("--calcite-color-brand", "#008086"), info = tok("--calcite-color-status-info", "#00bbd7"), danger = tok("--calcite-color-status-danger", "#dc2626"),
+        warn = tok("--calcite-color-status-warning", "#f59e0b"), ink = tok("--calcite-color-text-1", "#001d1e"), good = tok("--calcite-color-status-success", "#00a52c");
+  $("lgI").textContent = last ? fmt(last.i) : "--"; $("lgH").textContent = last ? fmt(last.h) : "--"; $("lgP").textContent = last ? fmt(last.p) : "--"; $("lgR").textContent = last ? fmt(last.r) : "--";
+  const high = last ? Math.abs(last.r) > 10 : false, rc = high ? danger : warn;
+  $("lgSw").style.background = rc;
+  const maxF = ok.length ? Math.max(100, Math.ceil(Math.max(...ok.flatMap(d => [d.i, d.h, d.p])) / 100) * 100) : 800;
+  const rv = ok.map(d => d.r), minR = rv.length ? Math.min(0, Math.floor(Math.min(...rv) / 10) * 10) : 0, maxR = rv.length ? Math.max(5, Math.ceil(Math.max(...rv) / 10) * 10) : 20;
+  const base = { danger, brand, nowColor: good };
+  panel($("cvFlow"), { ...base, min: 0, max: maxF, ticks: [0, Math.round(maxF / 2), maxF], label: "Flow (LPM)", series: [{ get: d => d.i, color: brand }, { get: d => d.h, color: info }, { get: d => d.p, color: ink, dash: [4, 2] }] });
+  panel($("cvRes"), { ...base, min: minR, max: maxR, ticks: [...new Set([minR, 0, maxR])], label: "Residual", series: [{ get: d => d.r, color: rc }] });
+}
 
-    // =========================================================================
-    // 11. INITIAL BOOT (AUTOMATIC OAUTH 2.0 + ENTERPRISE SSO FLOW)
-    // =========================================================================
-    renderBranchCards({
-      "Branch A": computeBranchMetrics("Branch A", {}),
-      "Branch B": computeBranchMetrics("Branch B", {}),
-      "Branch C": computeBranchMetrics("Branch C", {})
-    });
+function hover(cv) {
+  const move = e => {
+    const h = S.hist; if (!h || h.length < 2) return;
+    const rect = cv.getBoundingClientRect(), cx = e.touches ? e.touches[0].clientX : e.clientX;
+    const x = Math.max(PAD.l, Math.min(rect.width - PAD.r, cx - rect.left));
+    S.hover = Math.round((x - PAD.l) / (rect.width - PAD.l - PAD.r) * (h.length - 1));
+    charts();
+    const p = h[S.hover], tip = $("tip"), body = $("chartBody").getBoundingClientRect();
+    tip.innerHTML = `<b>${p.t}</b> · ${S.sel.size === 3 ? "All branches" : [...S.sel].join(" + ")}<br>` + (p.ok ?
+      `Inlet ${fmt(p.i)} · House ${fmt(p.h)}<br>Pipe-end ${fmt(p.p)} · Residual <b>${fmt(p.r)}</b> LPM` : "No packet");
+    tip.style.display = "block"; tip.style.left = `${Math.min(body.width - 230, Math.max(8, cx - body.left + 14))}px`;
+  };
+  const leave = () => { S.hover = -1; charts(); $("tip").style.display = "none"; };
+  cv.addEventListener("mousemove", move); cv.addEventListener("touchmove", move, { passive: true });
+  cv.addEventListener("mouseleave", leave); cv.addEventListener("touchend", leave);
+}
 
-    authenticateEnterprise();
-  </script>
+// ---------- Controls ----------
+function pills() {
+  const allOn = S.sel.size === 3;
+  $("pills").innerHTML = [["ALL", "All"], ...KEYS.map(k => [k, k.replace("Branch ", "")])].map(([k, l]) => {
+    const on = k === "ALL" ? allOn : S.sel.has(k);
+    return `<calcite-button scale="s" data-p="${k}" kind="brand" appearance="${on ? "solid" : "outline-fill"}">${l}</calcite-button>`;
+  }).join("");
+}
+function toggle(k) {
+  if (k === "ALL") S.sel = new Set(KEYS);
+  else if (S.sel.has(k)) { if (S.sel.size > 1) S.sel.delete(k); } else S.sel.add(k);
+  pills(); rebuild(); drawSensors(); renderAll();
+}
+$("pills").addEventListener("click", e => { const b = e.target.closest("[data-p]"); if (b) toggle(b.dataset.p); });
+$("kpis").addEventListener("click", e => { const c = e.target.closest("[data-b]"); if (c) toggle(c.dataset.b); });
+
+$("zoomSensors").addEventListener("click", () => {
+  if (S.layer?.graphics.length) viewEl.view.goTo({ target: S.layer.graphics.toArray(), zoom: 19 }, { duration: 600 }).catch(() => {});
+});
+$("refresh").addEventListener("click", () => { S.countdown = 3; S.auth ? fetchLive() : S.offline ? offlineMode("Preview mode") : authenticate(); });
+$("winBtn").addEventListener("click", () => {
+  S.mode = S.mode === "LIVE" ? "BURST" : "LIVE";
+  $("winBtn").textContent = S.mode === "LIVE" ? "Window: live now" : "Window: latest burst";
+  S.auth ? fetchLive() : (rebuild(), charts());
+});
+$("modeBtn").addEventListener("click", () => {
+  const dark = document.body.classList.toggle("calcite-mode-dark");
+  document.body.classList.toggle("calcite-mode-light", !dark);
+  $("modeBtn").icon = dark ? "brightness" : "moon"; charts();
+});
+
+hover($("cvFlow")); hover($("cvRes"));
+new ResizeObserver(() => charts()).observe($("chartBody"));
+
+setInterval(() => {
+  const n = new Date();
+  $("hdrDate").textContent = n.toLocaleDateString("en-US", { month: "short", day: "2-digit", year: "numeric" });
+  $("hdrTime").textContent = n.toTimeString().slice(0, 8);
+  lag();
+  if (!S.auth) return;
+  if (--S.countdown <= 0) { S.countdown = 3; fetchLive(); }
+  $("cd").textContent = `${S.countdown}s`;
+}, 1000);
+
+// ---------- Boot ----------
+pills();
+cards(Object.fromEntries(KEYS.map(k => [k, metrics(k, {})])));
+authenticate();
+</script>
 </body>
 </html>
